@@ -8,10 +8,12 @@ Helper functions.
 :license: GPLv3, see LICENSE for more details.
 """
 
+import copy
 import glob
 import logging
 import os
 import re
+import time
 from configparser import (
     ConfigParser,
     DuplicateOptionError,
@@ -19,6 +21,7 @@ from configparser import (
     MissingSectionHeaderError,
     NoOptionError,
 )
+from datetime import datetime, timezone
 from importlib.resources import files as _pkg_files
 from subprocess import PIPE, CalledProcessError, TimeoutExpired
 
@@ -26,6 +29,56 @@ from .process import run
 from .ssh import SSHException
 
 SNAPSHOT_TYPES = ('frequent', 'hourly', 'daily', 'weekly', 'monthly', 'yearly')
+
+# Snapshot names: '<prefix>_YYYY-MM-DD_HH:MM:SS[Z]_<type>'. New pyznap names carry a 'Z' and are
+# UTC; names without 'Z' (older pyznap, sanoid 'autosnap') are local time of the host.
+SNAPNAME_RE = re.compile(
+    r'^(?P<prefix>pyznap|autosnap)_(?P<stamp>\d{4}-\d{2}-\d{2}_\d{2}:\d{2}:\d{2})(?P<utc>Z?)_'
+    r'(?P<type>' + '|'.join(SNAPSHOT_TYPES) + r')$'
+)
+SNAPNAME_TIME_FORMAT = '%Y-%m-%d_%H:%M:%S'
+
+
+def make_snapname(_type, epoch):
+    """Returns the pyznap snapshot name (UTC, 'Z' marked) of type '_type' for epoch seconds"""
+    stamp = datetime.fromtimestamp(int(epoch), tz=timezone.utc).strftime(SNAPNAME_TIME_FORMAT)
+    return f'pyznap_{stamp}Z_{_type}'
+
+
+def parse_snapname(snapname):
+    """Parses a pyznap/sanoid snapshot name (the part after '@').
+
+    Returns
+    -------
+    (str, str, int) or None
+        (prefix, type, epoch seconds) or None for any other name. Names without 'Z' are local time.
+    """
+    match = SNAPNAME_RE.match(snapname)
+    if not match:
+        return None
+    try:
+        stamp = datetime.strptime(match.group('stamp'), SNAPNAME_TIME_FORMAT)
+    except ValueError:
+        return None
+    if match.group('utc'):
+        epoch = int(stamp.replace(tzinfo=timezone.utc).timestamp())
+    else:
+        epoch = int(time.mktime(stamp.timetuple()))  # naive = local time of this host (TZ)
+    return match.group('prefix'), match.group('type'), epoch
+
+
+# per-dest options: inherited together with 'dest' by a child section without its own dest
+DEST_OPTIONS = (
+    'dest_keys',
+    'compress',
+    'exclude',
+    'raw_send',
+    'resume',
+    'dest_auto_create',
+    'single_snapshots',
+    'retries',
+    'retry_interval',
+)
 
 
 def validate_config(config):
@@ -265,6 +318,7 @@ def read_config(path):
         'retries',
         'retry_interval',
         'ignore_not_existing',
+        'clean_autosnap',
         'send_last_snapshot',
         'max_depth',
         'snap_exclude_property',
@@ -301,7 +355,7 @@ def read_config(path):
                             f"Invalid value for max_depth in section [{section}]: '{value}' (must be an integer or 'no')"
                         )
                         return None
-                elif option in ['snap', 'clean', 'ignore_not_existing']:
+                elif option in ['snap', 'clean', 'ignore_not_existing', 'clean_autosnap']:
                     dic[option] = {'yes': True, 'no': False}.get(value.lower(), None)
                 elif option in ['snap_exclude_property', 'send_exclude_property']:
                     dic[option] = value.strip() if value.strip() else False
@@ -342,12 +396,23 @@ def read_config(path):
                         'snap',
                         'clean',
                         'ignore_not_existing',
+                        'clean_autosnap',
                         'send_last_snapshot',
                         'max_depth',
                         'snap_exclude_property',
                         'send_exclude_property',
                     ] + list(SNAPSHOT_TYPES):
-                        child[option] = child[option] if child[option] is not None else parent[option]
+                        if child[option] is None:
+                            # copy: lists are consumed with pop() later
+                            child[option] = copy.deepcopy(parent[option])
+                    # a child section without own dest is sent to the matching child of the
+                    # parent's dest (as it would be inside the parent's run)
+                    if child['dest'] is None and parent['dest']:
+                        suffix = _child_suffix(parent['name'], child['name'])
+                        child['dest'] = [dest + suffix for dest in parent['dest']]
+                        for option in DEST_OPTIONS:
+                            if child[option] is None:
+                                child[option] = copy.deepcopy(parent[option])
 
     # Validate configuration
     validation_errors = validate_config(config)
@@ -358,6 +423,15 @@ def read_config(path):
         return None
 
     return config
+
+
+def _child_suffix(parent_name, child_name):
+    """Dataset path of child below parent, e.g. ('ssh::u@h:tank', 'ssh::u@h:tank/a/b') -> '/a/b'"""
+    parent_fs = parse_name(parent_name)[1]
+    child_fs = parse_name(child_name)[1]
+    if not parent_fs:  # root section '//' (name ''): child path is the whole dataset name
+        return '/' + child_fs
+    return child_fs[len(parent_fs) :]
 
 
 def parse_name(value):
@@ -459,7 +533,9 @@ def check_recv(fsname, ssh=None):
         logger.error(f"Error while checking 'zfs receive' on {fsname_log:s}: '{err.stderr.rstrip():s}'...")
         return True
     else:
-        match = re.search(rf'zfs (receive|recv).*({fsname:s})(?=\n)', out)
+        # fsname must be the whole last argument (optionally shell-quoted), not a suffix of
+        # another dataset name; escaped, dataset names may contain '.'
+        match = re.search(rf"^.*zfs (receive|recv)\b.*[\s']{re.escape(fsname)}'?$", out, flags=re.MULTILINE)
         if match:
             logger.error(f"Cannot send to {fsname_log:s}, process '{match.group():s}' already running...")
             return True

@@ -161,13 +161,15 @@ Here is a list of all options you can set in the config fie:
 | `weekly`                | Integer         | Number of weekly snapshots |
 | `monthly`               | Integer         | Number of monthly snapshots |
 | `yearly`                | Integer         | Number of yearly snapshots |
+| (retention)             |                 | A snapshot type left unset keeps all its snapshots; `clean` deletes only pyznap snapshots (`pyznap_<UTC time>Z_<type>`, older pyznap names in local time) |
 | `snap`                  | yes/no          | Should snapshots be taken |
 | `clean`                 | yes/no          | Should snapshots be cleaned |
+| `clean_autosnap`        | yes/no          | Also clean sanoid `autosnap_*` snapshots (default no: other tools' snapshots are never deleted) |
 | `max_depth`             | Integer         | Child recursion level (0 - no childs only parent is procesed, no/undefined - infinite) |
 | `ignore_not_existing`   | yes/no          | If filesystem not exist, make warning no error |
 | `snap_exclude_property` | String          | Name of filesystem zfs property for ignoring create/lear snapshots (value="com.sun:auto-snapshot" mimic zfs-auto-snapshot behavior) |
-| `send_exclude_property` | String          | Name of filesystem zfs property for ignoring sending snapshot |
-| `dest`                  | List of string  | Comma-separated list of destinations where to send source filesystem |
+| `send_exclude_property` | String          | Name of filesystem zfs property for ignoring sending snapshot (ignored for the dataset of the section itself, like `snap_exclude_property`) |
+| `dest`                  | List of string  | Comma-separated list of destinations where to send source filesystem. A child section without `dest` inherits the parent's dests (mapped to the child path) and their per-dest options |
 | `dest_key`              | List of string  | Path to ssh keyfile for dest. Comma-separated list for multiple dest |
 | `compress`              | List of string  | Compression to use over ssh, supported are none, gzip, lzop, bzip2, pigz, xz & lz4. Default is lzop. Comma-separated list for multiple dest |
 | `exclude`               | List of string  | Whitespace-separated list of datasets to exclude from sending. Exclude lists for different dests are separated by comma |

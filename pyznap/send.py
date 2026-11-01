@@ -139,6 +139,20 @@ def send_snap(
         return 0
 
 
+def _dest_read_error(err, dest_name_log):
+    """Logs an error while reading an existing dest, returns 2 for ssh issues (retry), else 1"""
+    logger = logging.getLogger(__name__)
+    if isinstance(err, CalledProcessError):
+        message = err.stderr.rstrip()
+        if message.startswith('ssh: '):
+            logger.error(f"Connection issue while reading dest {dest_name_log:s}: '{message:s}'...")
+            return 2
+        logger.error(f"Error while reading dest {dest_name_log:s}: '{message:s}'...")
+    else:
+        logger.error(f'Error while reading dest {dest_name_log:s}: {err}...')
+    return 1
+
+
 def send_filesystem(
     source_fs, dest_name, ssh_dest=None, raw=False, resume=False, send_last_snapshot=False, dest_auto_create=False
 ):
@@ -217,10 +231,13 @@ def send_filesystem(
             logger.error(f"Error while opening dest {dest_name_log:s}: '{message:s}'...")
             return 1
     else:
-        # if dest exists, check for resume token
-        resume_token = dest_fs.getprops().get('receive_resume_token', (None, None))[0]
-        # find common snapshots between source & dest
-        dest_snapnames = [snap.name.split('@')[1] for snap in dest_fs.snapshots()]
+        try:
+            # if dest exists, check for resume token
+            resume_token = dest_fs.getprops().get('receive_resume_token', (None, None))[0]
+            # find common snapshots between source & dest
+            dest_snapnames = [snap.name.split('@')[1] for snap in dest_fs.snapshots()]
+        except (DatasetNotFoundError, DatasetBusyError, CalledProcessError) as err:
+            return _dest_read_error(err, dest_name_log)
         common = set(snapnames) & set(dest_snapnames)
         if not resume and resume_token is not None:
             logger.error(
@@ -242,7 +259,10 @@ def send_filesystem(
         if rc:
             return rc
         # we need to update common snapshots after finishing the resumable send
-        dest_snapnames = [snap.name.split('@')[1] for snap in dest_fs.snapshots()]
+        try:
+            dest_snapnames = [snap.name.split('@')[1] for snap in dest_fs.snapshots()]
+        except (DatasetNotFoundError, DatasetBusyError, CalledProcessError) as err:
+            return _dest_read_error(err, dest_name_log)
         common = set(snapnames) & set(dest_snapnames)
 
     if not common:
@@ -367,9 +387,8 @@ def send_filesystem_stepwise(
                 f'Destination {dest_name_log:s} does not exist, manually create it or use "dest-auto-create" option...'
             )
             return 1
-    except CalledProcessError as err:
-        logger.error(f"Error while opening dest {dest_name_log:s}: '{err.stderr.rstrip():s}'...")
-        return 1
+    except (DatasetBusyError, CalledProcessError) as err:
+        return _dest_read_error(err, dest_name_log)
 
     # Handle resume token if present (from interrupted transfer)
     if resume_token is not None:
@@ -393,8 +412,11 @@ def send_filesystem_stepwise(
                 logger.error('Failed to resume transfer, cannot continue stepwise send...')
                 return rc
             # Update snapshots after resume completes
-            dest_fs = zfs.open(dest_name, ssh=ssh_dest)
-            dest_snapnames = [snap.name.split('@')[1] for snap in dest_fs.snapshots()]
+            try:
+                dest_fs = zfs.open(dest_name, ssh=ssh_dest)
+                dest_snapnames = [snap.name.split('@')[1] for snap in dest_fs.snapshots()]
+            except (DatasetNotFoundError, DatasetBusyError, CalledProcessError) as err:
+                return _dest_read_error(err, dest_name_log)
         else:
             logger.error(
                 f'{dest_name_log:s} contains partially-complete state from "zfs receive -s". '
@@ -425,7 +447,10 @@ def send_filesystem_stepwise(
                 logger.error('Failed to send initial snapshot, cannot continue stepwise send...')
                 return 1
             # Update common after sending first snapshot
-            dest_snapnames = [snap.name.split('@')[1] for snap in zfs.open(dest_name, ssh=ssh_dest).snapshots()]
+            try:
+                dest_snapnames = [snap.name.split('@')[1] for snap in zfs.open(dest_name, ssh=ssh_dest).snapshots()]
+            except (DatasetNotFoundError, DatasetBusyError, CalledProcessError) as err:
+                return _dest_read_error(err, dest_name_log)
             common = set(snapnames) & set(dest_snapnames)
 
     # Find base snapshot (most recent common)
@@ -609,16 +634,18 @@ def send_config(config, settings=None):
             if source_name == '':
                 dest_children_names = [dest_name + '/' + child.name for child in source_children]
             else:
-                dest_children_names = [child.name.replace(source_name, dest_name) for child in source_children]
+                # replace only the leading source_name, never later occurrences in child names
+                dest_children_names = [dest_name + child.name[len(source_name) :] for child in source_children]
             # Send all children to corresponding children on dest
             for source_fs, dest_name in zip(source_children, dest_children_names):
                 # exclude filesystems from rules
                 if any(fnmatch(source_fs.name, pattern) for pattern in exclude):
-                    logger.debug(f'Matched {source_fs} in exclude rules, not sending...')
+                    logger.info(f'Matched {source_fs} in exclude rules, not sending...')
                     continue
-                # check exclude attribute
-                if send_exclude_property and source_fs.ispropval(send_exclude_property, check='false'):
-                    logger.debug(f'Not sending {source_fs}, have property {send_exclude_property:s}=false')
+                # check exclude attribute - ignored for the configured (top) fs, same as take/clean
+                is_top = source_fs.name == source_name
+                if not is_top and send_exclude_property and source_fs.ispropval(send_exclude_property, check='false'):
+                    logger.info(f'Not sending {source_fs}, have property {send_exclude_property:s}=false')
                     continue
                 # TODO: create missing skipped filesystem on destination
                 # send not excluded filesystems

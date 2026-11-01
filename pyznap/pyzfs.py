@@ -39,6 +39,16 @@ if 'PYZNAP_DISABLE_PV' not in os.environ and exists('pv'):
 else:
     PV = None
 
+# Show pv progress? Set by main from the console log level. None: fall back to the root logger
+# level. The root level alone is wrong with --syslog, which lowers it to INFO even with -q.
+PROGRESS = None
+
+
+def set_progress(progress):
+    """Enable/disable pv progress output of zfs send"""
+    global PROGRESS
+    PROGRESS = progress
+
 
 class STATS:
     data = {}
@@ -543,8 +553,9 @@ class ZFSSnapshot(ZFSDataset):
         else:
             shell = SHELL
             mbuffer, pv = MBUFFER, PV
-        # disable pv if quite mode
-        if logging.root.level > logging.INFO:
+        # disable pv if quiet mode
+        progress = PROGRESS if PROGRESS is not None else logging.root.level <= logging.INFO
+        if not progress:
             pv = None
 
         # only compress if send is over ssh

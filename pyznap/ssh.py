@@ -220,7 +220,8 @@ class SSH:
     def close(self):
         """Closes the ssh connection by invoking '-O exit' (deletes socket file)"""
 
-        if self._closed:
+        # no cmd yet: __init__ failed before the ssh command was built (e.g. missing key)
+        if self._closed or not hasattr(self, 'cmd'):
             return
         self.logger.log(8, f'SSH: close socket={self.socket}')
         try:

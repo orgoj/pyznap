@@ -15,8 +15,7 @@ import pyznap.pyzfs as zfs
 
 from .process import DatasetBusyError, DatasetNotFoundError
 from .ssh import SSH, SSHException
-from .status_helpers import SnapshotCategorizer
-from .utils import SNAPSHOT_TYPES, parse_name
+from .utils import SNAPSHOT_TYPES, parse_name, parse_snapname
 
 
 def clean_snap(snap, output_handler=None):
@@ -85,10 +84,20 @@ def clean_filesystem(filesystem, conf, output_handler=None):
     except (DatasetNotFoundError, DatasetBusyError) as err:
         logger.error(f'Error while opening {filesystem}: {err}...')
         return 1
-    snapshots = SnapshotCategorizer.categorize(fs_snapshots, prefixes=('pyznap', 'autosnap'))
+    # only snapshots made by pyznap; sanoid 'autosnap' ones only on explicit clean_autosnap=yes.
+    # Names that do not fully parse (manual, other tools) are never deleted.
+    prefixes = ('pyznap', 'autosnap') if conf.get('clean_autosnap') else ('pyznap',)
+    snapshots = {t: [] for t in SNAPSHOT_TYPES}
+    for snap in fs_snapshots:  # zfs lists snapshots oldest first (creation order)
+        parsed = parse_snapname(snap.name.split('@', 1)[1]) if '@' in snap.name else None
+        if parsed and parsed[0] in prefixes:
+            snapshots[parsed[1]].append(snap)
 
     for stype in reversed(SNAPSHOT_TYPES):
-        for snap in snapshots[stype][conf[stype] :]:
+        keep = conf.get(stype)
+        if keep is None:  # retention not configured for this type: keep all
+            continue
+        for snap in snapshots[stype][::-1][keep:]:  # newest first, delete beyond 'keep'
             clean_snap(snap, output_handler)
 
 
@@ -138,7 +147,7 @@ def clean_config(config, settings=None, output_handler=None):
 
         try:
             # Children includes the base filesystem (named 'fsname')
-            children = zfs.find_exclude(conf, config, matching=settings.get('matching'))
+            children = zfs.find_exclude(conf, config, ssh=ssh, matching=settings.get('matching'))
         except DatasetNotFoundError:
             if conf.get('ignore_not_existing'):
                 logger.warning(f'Dataset {name_log:s} does not exist...')

@@ -58,7 +58,7 @@ class CompletedProcess(sp.CompletedProcess):
             Raises corresponding ZFS error
         """
 
-        if self.returncode == 1:
+        if self.returncode == 1 and self.stderr:
             pattern = r'^cannot ([^ ]+(?: [^ ]+)*?) ([^ ]+): (.+)$'
             # only use first line of stderr to match zfs errors
             match = re.search(pattern, self.stderr.splitlines()[0])

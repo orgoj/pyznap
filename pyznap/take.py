@@ -9,14 +9,15 @@ Take snapshots.
 """
 
 import logging
-from datetime import datetime, timedelta
+import time
+from datetime import datetime, timedelta, timezone
 from subprocess import CalledProcessError
 
 import pyznap.pyzfs as zfs
 
 from .process import DatasetBusyError, DatasetExistsError, DatasetNotFoundError
 from .ssh import SSH, SSHException
-from .utils import SNAPSHOT_TYPES, parse_name
+from .utils import SNAPSHOT_TYPES, make_snapname, parse_name, parse_snapname
 
 
 def take_snap(filesystem, _type, output_handler=None):
@@ -38,12 +39,8 @@ def take_snap(filesystem, _type, output_handler=None):
     """
 
     logger = logging.getLogger(__name__)
-    now = datetime.now
 
-    def snapname(_type):
-        return 'pyznap_{:s}_{:s}'.format(now().strftime('%Y-%m-%d_%H:%M:%S'), _type)
-
-    name = snapname(_type)
+    name = make_snapname(_type, time.time())  # UTC name: unique across DST changes
     snap_full_name = f'{filesystem}@{name:s}'
 
     logger.info(f'Taking snapshot {snap_full_name}...')
@@ -95,68 +92,43 @@ def take_filesystem(filesystem, conf, output_handler=None):
 
     logger = logging.getLogger(__name__)
     logger.debug(f'Taking snapshots on {filesystem}...')
-    now = datetime.now
 
-    snapshots = {t: [] for t in SNAPSHOT_TYPES}
     # catch exception if dataset was destroyed since pyznap was started
     try:
         fs_snapshots = filesystem.snapshots()
     except (DatasetNotFoundError, DatasetBusyError) as err:
         logger.error(f'Error while opening {filesystem}: {err}...')
         return 1
-    # categorize snapshots
+
+    # newest snapshot time per type (UTC), from pyznap (UTC or old local names) and sanoid names
+    last = {}
     for snap in fs_snapshots:
-        # Ignore snapshots not taken with pyznap or sanoid
-        if not snap.name.split('@')[1].startswith(('pyznap', 'autosnap')):
+        parsed = parse_snapname(snap.name.split('@', 1)[1]) if '@' in snap.name else None
+        if parsed:
+            _prefix, snap_type, epoch = parsed
+            last[snap_type] = max(last.get(snap_type, epoch), epoch)
+
+    now = datetime.fromtimestamp(time.time(), tz=timezone.utc)
+    # period keys in UTC: a new snapshot is due when the period changed or the interval passed
+    periods = {
+        'yearly': (lambda t: t.year, None),
+        'monthly': (lambda t: (t.year, t.month), timedelta(days=31)),
+        'weekly': (lambda t: t.isocalendar()[:2], timedelta(days=7)),
+        'daily': (lambda t: t.date(), timedelta(days=1)),
+        'hourly': (lambda t: (t.date(), t.hour), timedelta(hours=1)),
+        'frequent': (lambda t: (t.date(), t.hour, t.minute), timedelta(minutes=1)),
+    }
+    for snap_type in reversed(SNAPSHOT_TYPES):
+        if not conf[snap_type]:
             continue
-        try:
-            _date, _time, snap_type = snap.name.split('_')[-3:]
-            snap_time = datetime.strptime(f'{_date:s}_{_time:s}', '%Y-%m-%d_%H:%M:%S')
-            snapshots[snap_type].append((snap, snap_time))
-        except (ValueError, KeyError):
-            continue
-
-    # Reverse sort by time taken
-    for snaps in snapshots.values():
-        snaps.reverse()
-
-    if conf['yearly'] and (not snapshots['yearly'] or snapshots['yearly'][0][1].year != now().year):
-        take_snap(filesystem, 'yearly', output_handler)
-
-    if conf['monthly'] and (
-        not snapshots['monthly']
-        or snapshots['monthly'][0][1].month != now().month
-        or now() - snapshots['monthly'][0][1] > timedelta(days=31)
-    ):
-        take_snap(filesystem, 'monthly', output_handler)
-
-    if conf['weekly'] and (
-        not snapshots['weekly']
-        or snapshots['weekly'][0][1].isocalendar()[1] != now().isocalendar()[1]
-        or now() - snapshots['weekly'][0][1] > timedelta(days=7)
-    ):
-        take_snap(filesystem, 'weekly', output_handler)
-
-    if conf['daily'] and (
-        not snapshots['daily']
-        or snapshots['daily'][0][1].day != now().day
-        or now() - snapshots['daily'][0][1] > timedelta(days=1)
-    ):
-        take_snap(filesystem, 'daily', output_handler)
-
-    if conf['hourly'] and (
-        not snapshots['hourly']
-        or snapshots['hourly'][0][1].hour != now().hour
-        or now() - snapshots['hourly'][0][1] > timedelta(hours=1)
-    ):
-        take_snap(filesystem, 'hourly', output_handler)
-
-    if conf['frequent'] and (
-        not snapshots['frequent']
-        or snapshots['frequent'][0][1].minute != now().minute
-        or now() - snapshots['frequent'][0][1] > timedelta(minutes=1)
-    ):
-        take_snap(filesystem, 'frequent', output_handler)
+        key, interval = periods[snap_type]
+        if snap_type not in last:
+            due = True
+        else:
+            last_time = datetime.fromtimestamp(last[snap_type], tz=timezone.utc)
+            due = key(last_time) != key(now) or (interval is not None and now - last_time > interval)
+        if due:
+            take_snap(filesystem, snap_type, output_handler)
 
 
 def take_config(config, settings=None, output_handler=None):
@@ -204,7 +176,7 @@ def take_config(config, settings=None, output_handler=None):
 
         try:
             # Children includes the base filesystem (named 'fsname')
-            children = zfs.find_exclude(conf, config, matching=settings.get('matching'))
+            children = zfs.find_exclude(conf, config, ssh=ssh, matching=settings.get('matching'))
         except DatasetNotFoundError:
             if conf.get('ignore_not_existing'):
                 logger.warning(f'Dataset {name_log:s} does not exist...')

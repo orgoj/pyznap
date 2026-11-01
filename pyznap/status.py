@@ -158,7 +158,10 @@ def status_filesystem(
 
     # check needed snapshots count
     missing_snapshots = any(len(snapshots[t]) < counts[t] for t in SNAPSHOT_TYPES)
-    extra_snapshots = any(len(snapshots[t]) > counts[t] for t in SNAPSHOT_TYPES)
+    # unset retention type with clean=yes keeps all snapshots: never "extra"
+    extra_snapshots = any(
+        len(snapshots[t]) > counts[t] for t in SNAPSHOT_TYPES if not (clean and conf.get(t) is None)
+    )
     if missing_snapshots:
         level = logging.WARNING
 
@@ -311,7 +314,7 @@ def status_config(
 
         try:
             # Children includes the base filesystem (named 'fsname')
-            children = zfs.find_exclude(conf, config, matching=settings.get('matching'))
+            children = zfs.find_exclude(conf, config, ssh=ssh, matching=settings.get('matching'))
         except DatasetNotFoundError:
             if conf.get('ignore_not_existing'):
                 logger.warning(f'Dataset {name_log:s} does not exist...')

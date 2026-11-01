@@ -81,7 +81,7 @@ class TestReadConfig:
             assert conf2['yearly'] == 0
             assert conf2['snap']
             assert conf2['clean']
-            assert conf2['dest'] is None
+            assert conf2['dest'] == ['backup/data_2', 'tank/data_2']  # inherited from rpool
             assert conf2['dest_keys'] is None
 
             assert conf3['name'] == 'tank'

@@ -5,6 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [Unreleased]
+### Changed
+- New snapshot names are UTC: `pyznap_YYYY-MM-DD_HH:MM:SSZ_<type>` (unique across DST changes); old names
+  without `Z` are read as local time. take periods (day, week, month, year) are UTC.
+- `clean` deletes only snapshots with a valid pyznap name; sanoid `autosnap_*` only with `clean_autosnap = yes`.
+- A snapshot type without a configured count keeps all its snapshots (it was deleting all of them).
+- A child section without `dest` inherits the parent's dests (mapped to the child path); it was never sent.
+- `send_exclude_property` no longer skips the dataset of the section itself; skips are logged at INFO.
+### Fixed
+- `--syslog` lowered the level used for pv progress, so `-q --syslog send` mailed pv progress from cron.
+- Missing syslog socket is reported once instead of a traceback per message.
+- send: child dest names replaced every occurrence of the source name, not only the prefix.
+- send: errors while reading an existing dest aborted the whole run.
+- check_recv matched other datasets ending with the same name.
+- take/clean/status opened a second ssh connection per section.
+- rc 1 with empty stderr raised IndexError; ssh close after a missing key raised AttributeError.
+
+
 ## [2.2.0] - 2026-04-04
 ### Fixed
 - Fix config mutation: `.pop(0)` calls no longer destroy the original config, enabling `full` command reuse (Fix 1.1)

@@ -37,6 +37,7 @@ from .verification import Status, verify_remote_snapshots
 
 DIRNAME = os.path.dirname(os.path.abspath(__file__))
 CONFIG_DIR = '/etc/pyznap/'
+SYSLOG_ADDRESS = '/dev/log'
 
 
 def check_pid(pidfile_path):
@@ -281,17 +282,30 @@ def _main():
     console_err_handler.setLevel(logging.WARNING)
     root_logger.addHandler(console_err_handler)
 
+    logger = logging.getLogger(__name__)
+
     if args.syslog:
         # setup logging to syslog
-        syslog_handler = logging.handlers.SysLogHandler(
-            address='/dev/log', facility=logging.handlers.SysLogHandler.LOG_DAEMON
-        )
-        syslog_handler.setFormatter(logging.Formatter('pyznap: [%(levelname)s] %(message)s' + logadd))
-        # syslog always level INFO
-        syslog_handler.setLevel(logging.INFO)
-        root_logger.addHandler(syslog_handler)
+        try:
+            syslog_handler = logging.handlers.SysLogHandler(
+                address=SYSLOG_ADDRESS, facility=logging.handlers.SysLogHandler.LOG_DAEMON
+            )
+            # python >= 3.11 ignores a failed connect here and then prints a traceback per message
+            sock = getattr(syslog_handler, 'socket', None)
+            if sock is None or sock.fileno() < 0:
+                syslog_handler.close()
+                raise OSError('socket not connected')
+        except OSError as err:
+            # no syslog socket: keep running (backups first), errors still go to stderr
+            logger.error(f'Could not connect to syslog {SYSLOG_ADDRESS}: {err}')
+        else:
+            syslog_handler.setFormatter(logging.Formatter('pyznap: [%(levelname)s] %(message)s' + logadd))
+            # syslog always level INFO
+            syslog_handler.setLevel(logging.INFO)
+            root_logger.addHandler(syslog_handler)
 
-    logger = logging.getLogger(__name__)
+    # pv progress follows the console level; --syslog lowers only the root level (to INFO)
+    zfs.set_progress(loglevel <= logging.INFO)
 
     if args.dry_run:
         set_dry_run()
