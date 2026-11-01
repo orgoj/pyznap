@@ -60,7 +60,7 @@ pyznap = ["config/*"]
 
 [tool.pytest.ini_options]
 addopts = "-v"
-testpaths = ["tests"]
+testpaths = ["tests/unit"]  # tests/*.py at the root need root and real pools
 markers = [
     "slow: marks tests as slow (require ZFS + root)",
 ]

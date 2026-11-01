@@ -28,14 +28,14 @@ ZFS snapshot management tool written in Python. Handles automated snapshot creat
 ## For AI Agents
 
 ### Working In This Directory
-- **Mandatory order**: `make format` -> `make lint` -> `make test-unit` -> `git commit`
+- **Mandatory order** (venv from `requirements-dev.lock`): format `.venv/bin/ruff format .` + `.venv/bin/ruff check --fix .` -> lint `.venv/bin/ruff check .` + `.venv/bin/ruff format --check .` -> tests `.venv/bin/python -m pytest tests/unit` -> `git commit` (`make format`, `make lint`, `make test-unit` run the same)
 - Never run lint before format. Never run tests before lint.
 - Formatter: ruff format (single quotes, 120 char lines)
 - Linter: ruff check (E, W, F, I, B, C4, UP rules)
 - Python >=3.8 required
 
 ### Testing Requirements
-- Unit tests: `make test-unit` (no root needed)
+- Unit tests: `.venv/bin/python -m pytest tests/unit` or `make test-unit` (no root needed)
 - Integration tests: `make test-integration` (root + ZFS kernel module)
 - SSH tests: `make test-ssh` (root + ZFS + SSH to root@127.0.0.1)
 - All tests: `make test`

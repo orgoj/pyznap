@@ -19,7 +19,7 @@ test: test-unit test-root
 
 # Unit tests (no root required)
 test-unit:
-	pytest tests/unit/ -v
+	.venv/bin/python -m pytest tests/unit -v
 
 # All tests requiring root
 test-root: test-integration test-ssh
@@ -33,13 +33,14 @@ test-integration:
 test-ssh:
 	$(SUDO) pytest $(CURDIR)/tests/test_functions_ssh.py $(CURDIR)/tests/test_pyznap_ssh.py -v
 
-# Code quality - uses pre-commit to ensure same ruff version
+# Code quality - ruff pinned in requirements-dev.lock (venv: uv pip sync --require-hashes requirements-dev.lock)
 lint:
-	pre-commit run ruff --all-files
+	.venv/bin/ruff check .
+	.venv/bin/ruff format --check .
 
 format:
-	pre-commit run ruff-format --all-files
-	pre-commit run ruff --all-files
+	.venv/bin/ruff format .
+	.venv/bin/ruff check --fix .
 
 # Release
 release:

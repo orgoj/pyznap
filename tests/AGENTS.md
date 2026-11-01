@@ -28,7 +28,7 @@ Test suite for pyznap. Divided into unit tests (no root required) and integratio
 ## For AI Agents
 
 ### Working In This Directory
-- Run unit tests: `make test-unit` or `pytest tests/unit/ -v`
+- Run unit tests: `.venv/bin/python -m pytest tests/unit` (or `make test-unit`)
 - Run integration tests: `make test-integration` (requires root via pkexec/sudo)
 - Run SSH tests: `make test-ssh` (requires root + SSH to root@127.0.0.1)
 - Integration tests create temporary file-backed ZFS pools, cleaned up after each test
@@ -36,7 +36,7 @@ Test suite for pyznap. Divided into unit tests (no root required) and integratio
 - Required packages for integration tests: `faketime`, `pv`, `mbuffer`
 
 ### Testing Requirements
-- Always run `make format` and `make lint` before running tests
+- Always format and lint (ruff from the venv, see root `AGENTS.md`) before running tests
 - Pre-commit hook runs ruff automatically on commit
 - Use `@pytest.mark.slow` for tests requiring ZFS/root
 
