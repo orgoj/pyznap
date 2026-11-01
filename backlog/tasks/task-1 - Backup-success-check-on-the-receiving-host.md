@@ -1,11 +1,12 @@
 ---
 id: TASK-1
 title: Backup-success check on the receiving host
-status: Idea
+status: Done
 assignee: []
 created_date: '2026-11-01 08:37'
-updated_date: '2026-11-01 08:37'
-labels: []
+updated_date: '2026-11-01 09:24'
+labels:
+  - 'resolution:obsolete'
 dependencies: []
 references:
   - tmp/phase2-backup-check-proposal.md
@@ -88,3 +89,9 @@ retention/inventory report. If the user wants it there later, it can call
   affected; matching by `contains("_<type>")` should become a suffix match.
 - Decision A: a child section without `dest` now inherits the parent's dests.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Not done in pyznap. User decision: the backup-success check on the receiving host goes to zfs-report (Rust), an independent mechanism that verifies what pyznap does, never the same code. Proposal (variant 2 = zfs-report) handed to the zfs-report instance; tracked as a zfs-report task there.
+<!-- SECTION:FINAL_SUMMARY:END -->
