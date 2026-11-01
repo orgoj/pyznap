@@ -312,9 +312,7 @@ def test_send_exclude_property_ignored_for_configured_fs(monkeypatch, send_spy, 
     with caplog.at_level(logging.INFO, logger='pyznap.send'):
         send.send_config([conf], SETTINGS)
     assert send_spy == [('tank/tmp/klon', 'backup/klon')]
-    assert any(
-        r.levelno == logging.INFO and 'Not sending tank/tmp/klon/sub' in r.getMessage() for r in caplog.records
-    )
+    assert any(r.levelno == logging.INFO and 'Not sending tank/tmp/klon/sub' in r.getMessage() for r in caplog.records)
 
 
 class BrokenDest:

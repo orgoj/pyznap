@@ -159,9 +159,7 @@ def status_filesystem(
     # check needed snapshots count
     missing_snapshots = any(len(snapshots[t]) < counts[t] for t in SNAPSHOT_TYPES)
     # unset retention type with clean=yes keeps all snapshots: never "extra"
-    extra_snapshots = any(
-        len(snapshots[t]) > counts[t] for t in SNAPSHOT_TYPES if not (clean and conf.get(t) is None)
-    )
+    extra_snapshots = any(len(snapshots[t]) > counts[t] for t in SNAPSHOT_TYPES if not (clean and conf.get(t) is None))
     if missing_snapshots:
         level = logging.WARNING
 

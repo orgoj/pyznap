@@ -42,10 +42,11 @@ except CalledProcessError as err:
 ```python
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=2, max=30),
-    retry_error_callback=lambda retry_state: 1
+    retry_error_callback=lambda retry_state: 1,
 )
 def get_source_snapshots(source_fs):
     """Get snapshots with automatic retry on transient failures."""
@@ -53,11 +54,12 @@ def get_source_snapshots(source_fs):
         return source_fs.snapshots()
     except CalledProcessError as err:
         if is_transient_error(err):
-            logger.warning(f"Transient error, retrying: {err}")
+            logger.warning(f'Transient error, retrying: {err}')
             raise  # Trigger retry
         else:
-            logger.error(f"Permanent error: {err}")
+            logger.error(f'Permanent error: {err}')
             return None
+
 
 def is_transient_error(err):
     """Check if error is transient (network, timeout, etc.)."""
@@ -66,7 +68,7 @@ def is_transient_error(err):
         'Connection timed out',
         'Connection refused',
         'Broken pipe',
-        'Resource temporarily unavailable'
+        'Resource temporarily unavailable',
     ]
     return any(p in str(err) for p in transient_patterns)
 ```
@@ -109,15 +111,14 @@ def send_config(config):
 **Navrhované vylepšení:**
 ```python
 # Rozdělit na menší, testovatelné funkce
-from .send_helpers import (
-    ParsedName, DestConfig, SourceContext,
-    DestContext, SSHManager
-)
+from .send_helpers import ParsedName, DestConfig, SourceContext, DestContext, SSHManager
+
 
 def send_config(config):
     """Main entry point for sending snapshots."""
     for conf in config:
         send_filesystem(conf)
+
 
 def send_filesystem(conf):
     """Send snapshots for one filesystem."""
@@ -128,6 +129,7 @@ def send_filesystem(conf):
     for dest in dest_config.destinations:
         send_to_destination(conf['name'], dest, dest_config)
 
+
 def send_to_destination(source_name, dest_name, config):
     """Send to a single destination."""
     parsed_dest = ParsedName.parse(dest_name)
@@ -137,6 +139,7 @@ def send_to_destination(source_name, dest_name, config):
         with DestContext(parsed_dest, config) as dest_fs:
             # Actual send logic (simplified, focused)
             execute_send(source_fs, dest_fs, config)
+
 
 def execute_send(source_fs, dest_fs, config):
     """Core send logic - much simpler now!"""
@@ -171,10 +174,8 @@ def execute_send(source_fs, dest_fs, config):
 
 **Navrhované vylepšení:**
 ```python
-from .status_helpers import (
-    FilesystemStatus, SnapshotCategorizer,
-    determine_operations, bytes_fmt
-)
+from .status_helpers import FilesystemStatus, SnapshotCategorizer, determine_operations, bytes_fmt
+
 
 def status_filesystem(filesystem, conf, main_fs=False):
     """Show status for one filesystem - refactored."""
@@ -224,6 +225,7 @@ def status_filesystem(filesystem, conf, main_fs=False):
 import time
 from contextlib import contextmanager
 
+
 @contextmanager
 def measure_performance(operation_name):
     """Context manager for measuring operation time."""
@@ -232,17 +234,18 @@ def measure_performance(operation_name):
         yield
     finally:
         duration = time.time() - start
-        logger.info(f"{operation_name} took {duration:.2f}s")
+        logger.info(f'{operation_name} took {duration:.2f}s')
 
         # Export to Prometheus if configured
         if metrics_enabled():
-            export_metric(f"pyznap_{operation_name}_duration_seconds", duration)
+            export_metric(f'pyznap_{operation_name}_duration_seconds', duration)
+
 
 # Usage:
 def send_config(config):
-    with measure_performance("send_all"):
+    with measure_performance('send_all'):
         for conf in config:
-            with measure_performance(f"send_{conf['name']}"):
+            with measure_performance(f'send_{conf["name"]}'):
                 send_filesystem(conf)
 ```
 
@@ -273,13 +276,14 @@ def send_config(config):
 ```python
 from tqdm import tqdm
 
+
 def send_snapshots_with_progress(snapshots, dest):
     """Send snapshots with progress bar."""
-    with tqdm(total=len(snapshots), desc="Sending snapshots") as pbar:
+    with tqdm(total=len(snapshots), desc='Sending snapshots') as pbar:
         for snap in snapshots:
             send_snapshot(snap, dest)
             pbar.update(1)
-            pbar.set_postfix({"current": snap.name})
+            pbar.set_postfix({'current': snap.name})
 ```
 
 **Benefits:**
@@ -335,8 +339,7 @@ def test_verify_with_real_zfs():
 
     # Create destination
     subprocess.run(['zfs', 'create', 'testpool/dest'])
-    subprocess.run(['zfs', 'send', 'testpool/source@snap1', '|',
-                   'zfs', 'recv', 'testpool/dest'])
+    subprocess.run(['zfs', 'send', 'testpool/source@snap1', '|', 'zfs', 'recv', 'testpool/dest'])
 
     # Run verify
     result = subprocess.run(['pyznap', 'verify'], capture_output=True)
@@ -368,26 +371,27 @@ def test_verify_with_real_zfs():
 from jsonschema import validate, ValidationError
 
 CONFIG_SCHEMA = {
-    "type": "array",
-    "items": {
-        "type": "object",
-        "required": ["name"],
-        "properties": {
-            "name": {"type": "string"},
-            "snap": {"type": "boolean"},
-            "clean": {"type": "boolean"},
-            "hourly": {"type": "integer", "minimum": 0},
-            "daily": {"type": "integer", "minimum": 0}
-        }
-    }
+    'type': 'array',
+    'items': {
+        'type': 'object',
+        'required': ['name'],
+        'properties': {
+            'name': {'type': 'string'},
+            'snap': {'type': 'boolean'},
+            'clean': {'type': 'boolean'},
+            'hourly': {'type': 'integer', 'minimum': 0},
+            'daily': {'type': 'integer', 'minimum': 0},
+        },
+    },
 }
+
 
 def validate_config(config):
     """Validate config against schema."""
     try:
         validate(instance=config, schema=CONFIG_SCHEMA)
     except ValidationError as e:
-        logger.error(f"Config validation failed: {e.message}")
+        logger.error(f'Config validation failed: {e.message}')
         sys.exit(1)
 ```
 
@@ -407,9 +411,10 @@ def validate_config(config):
 # pyznap --dry-run clean
 # pyznap --dry-run snap
 
+
 def send_config(config, dry_run=False):
     if dry_run:
-        logger.info("[DRY-RUN] Would send snapshots...")
+        logger.info('[DRY-RUN] Would send snapshots...')
         return 0
     # ... actual send
 ```
@@ -431,12 +436,14 @@ from flask import Flask, render_template
 
 app = Flask(__name__)
 
+
 @app.route('/')
 def dashboard():
     """Show overview of all filesystems and backup status."""
     # Run verify for all configured filesystems
     results = run_verify_all()
     return render_template('dashboard.html', results=results)
+
 
 @app.route('/api/verify')
 def api_verify():

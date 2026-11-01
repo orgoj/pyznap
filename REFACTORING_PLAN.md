@@ -26,8 +26,10 @@
 ```python
 # Nová struktura:
 
+
 class SendConfig:
     """Encapsuluje konfiguraci pro send operaci"""
+
     def __init__(self, config_entry):
         self.source = config_entry['name']
         self.dest_configs = config_entry.get('dest', [])
@@ -46,19 +48,16 @@ class SendConfig:
 
 class SSHManager:
     """Centralizovaná správa SSH spojení"""
+
     _connections = {}
 
     @classmethod
     def get_or_create(cls, parsed_name, key=None, compress='lzop'):
         """Singleton pattern pro SSH spojení"""
-        conn_id = f"{parsed_name.user}@{parsed_name.host}:{parsed_name.port}"
+        conn_id = f'{parsed_name.user}@{parsed_name.host}:{parsed_name.port}'
         if conn_id not in cls._connections:
             cls._connections[conn_id] = SSH(
-                parsed_name.user,
-                parsed_name.host,
-                port=parsed_name.port,
-                key=key,
-                compress=compress
+                parsed_name.user, parsed_name.host, port=parsed_name.port, key=key, compress=compress
             )
         return cls._connections[conn_id]
 
@@ -74,7 +73,7 @@ def send_config_refactored(config, settings={}):
 
     for conf_entry in config:
         if not conf_entry.get('dest'):
-            logger.debug(f"Ignore config from send {conf_entry['name']}...")
+            logger.debug(f'Ignore config from send {conf_entry["name"]}...')
             continue
 
         send_cfg = SendConfig(conf_entry)
@@ -86,7 +85,7 @@ def send_single_config(send_cfg: SendConfig, settings):
     Zpracuje jeden config entry - posílá na všechny destinations
     """
     logger = logging.getLogger(__name__)
-    logger.debug(f"Process config {send_cfg.source}...")
+    logger.debug(f'Process config {send_cfg.source}...')
 
     # 1. Otevři source
     source_ctx = open_source(send_cfg)
@@ -125,20 +124,12 @@ def open_source(send_cfg: SendConfig) -> Optional[SourceContext]:
     ssh = None
     if parsed.type == 'ssh':
         try:
-            ssh = SSHManager.get_or_create(
-                parsed,
-                key=send_cfg.key,
-                compress=send_cfg.compress
-            )
+            ssh = SSHManager.get_or_create(parsed, key=send_cfg.key, compress=send_cfg.compress)
         except (FileNotFoundError, SSHException) as err:
             logger.error(f'Could not connect to {parsed.host}: {err}')
             return None
 
-    return SourceContext(
-        name=parsed.name,
-        ssh=ssh,
-        display_name=parsed.display_name
-    )
+    return SourceContext(name=parsed.name, ssh=ssh, display_name=parsed.display_name)
 
 
 def get_source_children(source_ctx, send_cfg, settings):
@@ -147,10 +138,7 @@ def get_source_children(source_ctx, send_cfg, settings):
 
     try:
         return zfs.find_exclude(
-            send_cfg.raw_config,
-            send_cfg.all_configs,
-            ssh=source_ctx.ssh,
-            matching=settings['matching']
+            send_cfg.raw_config, send_cfg.all_configs, ssh=source_ctx.ssh, matching=settings['matching']
         )
     except DatasetNotFoundError:
         logger.error(f'Source {source_ctx.display_name} does not exist...')
@@ -175,23 +163,14 @@ def send_to_destination(source_children, source_ctx, dest_cfg):
         return
 
     # 2. Match children
-    dest_children = match_children(
-        source_children,
-        source_ctx.name,
-        dest_ctx.name
-    )
+    dest_children = match_children(source_children, source_ctx.name, dest_ctx.name)
 
     # 3. Pošli každý filesystem
     for source_fs, dest_name in dest_children:
         if should_exclude(source_fs, dest_cfg):
             continue
 
-        send_with_retries(
-            source_fs,
-            dest_name,
-            dest_ctx,
-            dest_cfg
-        )
+        send_with_retries(source_fs, dest_name, dest_ctx, dest_cfg)
 
     dest_ctx.close()
 
@@ -226,7 +205,7 @@ def send_with_retries(source_fs, dest_name, dest_ctx, dest_cfg):
             raw=dest_cfg.raw,
             resume=dest_cfg.resume,
             send_last_snapshot=dest_cfg.send_last_snapshot,
-            dest_auto_create=dest_cfg.dest_auto_create
+            dest_auto_create=dest_cfg.dest_auto_create,
         )
 
         if rc == 2 and retry <= dest_cfg.retries:
@@ -239,6 +218,7 @@ def send_with_retries(source_fs, dest_name, dest_ctx, dest_cfg):
 @dataclass
 class SourceContext:
     """Context pro source filesystem"""
+
     name: str
     ssh: Optional[SSH]
     display_name: str
@@ -251,6 +231,7 @@ class SourceContext:
 @dataclass
 class DestContext:
     """Context pro destination filesystem"""
+
     name: str
     ssh: Optional[SSH]
     display_name: str
@@ -263,6 +244,7 @@ class DestContext:
 @dataclass
 class DestConfig:
     """Konfigurace pro jednu destination"""
+
     name: str
     exclude: List[str]
     raw: bool
@@ -302,9 +284,11 @@ class DestConfig:
 ```python
 # Nová struktura:
 
+
 @dataclass
 class FilesystemStatus:
     """Zapouzdřuje status informace o filesystemu"""
+
     hostname: str
     name: str
     conf_name: str
@@ -336,6 +320,7 @@ class FilesystemStatus:
 @dataclass
 class DestStatus:
     """Status pro jednu destination"""
+
     type: str
     host: str
     name: str
@@ -404,9 +389,7 @@ class DestinationChecker:
             if not dest:
                 continue
 
-            dest_status = self.check_single_destination(
-                dest, snapnames
-            )
+            dest_status = self.check_single_destination(dest, snapnames)
             dest_statuses.append(dest_status)
 
         return dest_statuses
@@ -440,7 +423,7 @@ class DestinationChecker:
             host=parsed.host,
             name=dest_name,
             snapshot_count=len(dest_snapnames),
-            common_snapshots=common_snapshots
+            common_snapshots=common_snapshots,
         )
 
     def compute_dest_name(self, dest_base):
@@ -451,17 +434,10 @@ class DestinationChecker:
         if conf_name:
             return fs_name.replace(conf_name, dest_base)
         else:
-            return f"{dest_base}/{fs_name}"
+            return f'{dest_base}/{fs_name}'
 
 
-def status_filesystem_refactored(
-    filesystem,
-    conf,
-    output='log',
-    show_all=False,
-    main_fs=False,
-    filter_exclude=None
-):
+def status_filesystem_refactored(filesystem, conf, output='log', show_all=False, main_fs=False, filter_exclude=None):
     """
     Vytvoří status report pro filesystem
 
@@ -507,7 +483,7 @@ def status_filesystem_refactored(
         do_clean=operations.clean,
         do_send=operations.send,
         snapshots=categorized,
-        destinations=dest_statuses
+        destinations=dest_statuses,
     )
 
     # 6. Output podle formátu
@@ -522,6 +498,7 @@ def status_filesystem_refactored(
 @dataclass
 class FilesystemOperations:
     """Zapouzdřuje které operace by měly běžet na filesystemu"""
+
     snap: bool
     clean: bool
     send: bool
@@ -562,12 +539,7 @@ def determine_operations(filesystem, conf, main_fs) -> FilesystemOperations:
     if not (snap or clean or send):
         excluded = True
 
-    return FilesystemOperations(
-        snap=snap,
-        clean=clean,
-        send=send,
-        excluded=excluded
-    )
+    return FilesystemOperations(snap=snap, clean=clean, send=send, excluded=excluded)
 
 
 def output_status(status: FilesystemStatus, output_format: str, **kwargs):
@@ -577,7 +549,7 @@ def output_status(status: FilesystemStatus, output_format: str, **kwargs):
     elif output_format == 'jsonl':
         output_jsonl_format(status, **kwargs)
     else:
-        raise ValueError(f"Unknown output format: {output_format}")
+        raise ValueError(f'Unknown output format: {output_format}')
 ```
 
 **Výhody refactoringu:**
@@ -599,13 +571,8 @@ def output_status(status: FilesystemStatus, output_format: str, **kwargs):
 
 import pytest
 from unittest.mock import Mock, patch
-from pyznap.send import (
-    SendConfig,
-    SourceContext,
-    should_exclude,
-    send_with_retries,
-    SSHManager
-)
+from pyznap.send import SendConfig, SourceContext, should_exclude, send_with_retries, SSHManager
+
 
 class TestSendConfig:
     def test_init(self):
@@ -614,7 +581,7 @@ class TestSendConfig:
             'dest': ['backup/data'],
             'exclude': [['*.tmp']],
             'raw_send': [False],
-            'retries': [3]
+            'retries': [3],
         }
 
         send_cfg = SendConfig(config)
@@ -622,12 +589,7 @@ class TestSendConfig:
         assert len(send_cfg.dest_configs) == 1
 
     def test_get_dest_config(self):
-        config = {
-            'name': 'tank/data',
-            'dest': ['backup/data'],
-            'exclude': [['*.tmp']],
-            'raw_send': [False]
-        }
+        config = {'name': 'tank/data', 'dest': ['backup/data'], 'exclude': [['*.tmp']], 'raw_send': [False]}
 
         send_cfg = SendConfig(config)
         dest_cfg = send_cfg.get_dest_config(0)
@@ -743,8 +705,9 @@ from pyznap.status import (
     FilesystemOperations,
     determine_operations,
     should_skip_filesystem,
-    FilesystemStatus
+    FilesystemStatus,
 )
+
 
 class TestSnapshotCategorizer:
     def test_categorize_pyznap_snapshots(self):
@@ -789,7 +752,7 @@ class TestDetermineOperations:
             'clean': True,
             'dest': ['backup/data'],
             'snap_exclude_property': None,
-            'send_exclude_property': None
+            'send_exclude_property': None,
         }
 
         ops = determine_operations(filesystem, conf, main_fs=True)
@@ -809,7 +772,7 @@ class TestDetermineOperations:
             'clean': True,
             'dest': [],
             'snap_exclude_property': 'com.sun:auto-snapshot',
-            'send_exclude_property': None
+            'send_exclude_property': None,
         }
 
         ops = determine_operations(filesystem, conf, main_fs=False)
@@ -828,7 +791,7 @@ class TestDetermineOperations:
             'clean': True,
             'dest': [],
             'snap_exclude_property': 'com.sun:auto-snapshot',
-            'send_exclude_property': None
+            'send_exclude_property': None,
         }
 
         ops = determine_operations(filesystem, conf, main_fs=True)
@@ -848,7 +811,7 @@ class TestFilesystemStatus:
             do_clean=True,
             do_send=False,
             snapshots={'hourly': [], 'daily': []},
-            destinations=[]
+            destinations=[],
         )
 
         result = status.to_dict()
@@ -917,9 +880,11 @@ Přidáme type hints pro lepší IDE support a type checking:
 from typing import Optional, List, Dict, Union
 from dataclasses import dataclass
 
+
 @dataclass
 class SendConfig:
     """Konfigurace pro send operaci"""
+
     source: str
     dest_configs: List[str]
     exclude: List[List[str]]
@@ -937,7 +902,7 @@ def send_filesystem(
     dest_name: str,
     ssh_dest: Optional['SSH'] = None,
     raw: bool = False,
-    resume: bool = False
+    resume: bool = False,
 ) -> int:
     """Pošle filesystem na destination"""
     pass

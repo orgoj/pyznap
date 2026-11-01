@@ -196,11 +196,13 @@ from enum import Enum
 from typing import List
 from datetime import datetime
 
+
 class Status(Enum):
-    OK = "OK"
-    WARNING = "WARNING"
-    ERROR = "ERROR"
-    CRITICAL = "CRITICAL"
+    OK = 'OK'
+    WARNING = 'WARNING'
+    ERROR = 'ERROR'
+    CRITICAL = 'CRITICAL'
+
 
 @dataclass
 class SnapshotInfo:
@@ -209,6 +211,7 @@ class SnapshotInfo:
     used: int
     referenced: int
     type: str
+
 
 @dataclass
 class VerificationReport:
@@ -220,6 +223,7 @@ class VerificationReport:
     recommendations: List[str] = None
 
     # ... methods
+
 
 def verify_remote_snapshots(source_fs, dest_fs, config):
     """Hlavní verifikační funkce"""
@@ -337,23 +341,30 @@ alert_on = ERROR,CRITICAL
 ```python
 # tests/unit/test_verification.py
 
+
 def test_up_to_date_remote():
     """Remote je aktuální -> Status.OK"""
+
 
 def test_lagging_remote_warning():
     """Remote zaostává o 1 den -> Status.WARNING"""
 
+
 def test_lagging_remote_critical():
     """Remote zaostává o týden -> Status.CRITICAL"""
+
 
 def test_empty_remote():
     """Remote je prázdný -> Status.WARNING + recommendation"""
 
+
 def test_no_common_snapshots():
     """Žádné společné snapshoty -> Status.CRITICAL"""
 
+
 def test_missing_incrementals():
     """Chybí mezikroky -> Warning + seznam missing"""
+
 
 def test_new_remote_partial_history():
     """Nový remote, neúplná historie -> Status.OK"""

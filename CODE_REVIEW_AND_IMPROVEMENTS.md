@@ -135,6 +135,7 @@ import tempfile
 import uuid
 import os
 
+
 class SSH:
     def __init__(self, user, host, port=22, key=None):
         # Bezpečný temp directory
@@ -157,17 +158,18 @@ class SSH:
 ```python
 import os.path
 
+
 def validate_dataset_name(name):
     """Validuje ZFS dataset název proti path traversal"""
     # Zakázané znaky a patterny
     forbidden = ['..', '//', '\x00', '|', ';', '&', '$', '`']
 
     if any(f in name for f in forbidden):
-        raise ValueError(f"Invalid dataset name: {name}")
+        raise ValueError(f'Invalid dataset name: {name}')
 
     # Dataset musí být relativní k pool root
     if name.startswith('/'):
-        raise ValueError("Dataset name cannot start with /")
+        raise ValueError('Dataset name cannot start with /')
 
     return name
 ```
@@ -236,6 +238,7 @@ import logging
 import sys
 from enum import IntEnum
 
+
 class ExitCode(IntEnum):
     SUCCESS = 0
     CONFIG_ERROR = 1
@@ -243,6 +246,7 @@ class ExitCode(IntEnum):
     SSH_ERROR = 3
     PERMISSION_ERROR = 4
     UNKNOWN_ERROR = 99
+
 
 # Unified logger setup
 def setup_logging(verbose=False, quiet=False, syslog=False):
@@ -257,13 +261,10 @@ def setup_logging(verbose=False, quiet=False, syslog=False):
 
     if syslog:
         from logging.handlers import SysLogHandler
+
         handlers.append(SysLogHandler())
 
-    logging.basicConfig(
-        level=level,
-        format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
-        handlers=handlers
-    )
+    logging.basicConfig(level=level, format='%(asctime)s [%(levelname)s] %(name)s: %(message)s', handlers=handlers)
 ```
 
 ### 🟡 STŘEDNÍ - Code Quality
@@ -286,7 +287,7 @@ class SSHConnectionManager:
     @classmethod
     def get_connection(cls, user, host, port, key=None):
         """Singleton pattern pro SSH spojení"""
-        conn_id = f"{user}@{host}:{port}"
+        conn_id = f'{user}@{host}:{port}'
 
         if conn_id not in cls._connections:
             cls._connections[conn_id] = SSH(user, host, port, key)
@@ -326,6 +327,7 @@ def send_config(config):
     # 100+ řádků s mnoha if/else
     ...
 
+
 # send.py - po refaktoringu
 def send_config(config):
     """Hlavní orchestrace"""
@@ -336,6 +338,7 @@ def send_config(config):
     executor = SendExecutor(strategy)
 
     return executor.execute()
+
 
 class SendStrategy:
     """Strategy pattern pro různé typy sendů"""
@@ -384,7 +387,7 @@ def ensure_parent_exists(dest_fs, dataset_path):
         try:
             dest_fs.open(parent_path)
         except DatasetNotFound:
-            logger.info(f"Creating missing parent: {parent_path}")
+            logger.info(f'Creating missing parent: {parent_path}')
             dest_fs.create(parent_path, createparent=True)
 ```
 
@@ -424,12 +427,7 @@ def ensure_parent_exists(dest_fs, dataset_path):
 ```python
 def analyze_snapshot_health(filesystem, config):
     """Analyzuje stav snapshotů"""
-    health = {
-        'oversnapshot': False,
-        'undersnapshot': False,
-        'other_snapshots': [],
-        'unwanted_snapshots': []
-    }
+    health = {'oversnapshot': False, 'undersnapshot': False, 'other_snapshots': [], 'unwanted_snapshots': []}
 
     snapshots = filesystem.snapshots()
     policy = config.get_policy()
@@ -476,6 +474,7 @@ def analyze_snapshot_health(filesystem, config):
 ```python
 # Nový příkaz: pyznap fix --time-shift
 
+
 def time_shift_snapshots(filesystem, delta_hours):
     """Posune časové značky snapshotů (jen pro migraci)"""
     # Poznámka: ZFS nepodporuje změnu creation time přímo
@@ -489,7 +488,7 @@ def time_shift_snapshots(filesystem, delta_hours):
         new_time = old_time + timedelta(hours=delta_hours)
         new_name = format_snapshot_name(filesystem.name, new_time)
 
-        logger.info(f"Renaming {old_name} -> {new_name}")
+        logger.info(f'Renaming {old_name} -> {new_name}')
         snap.rename(new_name)
 ```
 
@@ -588,7 +587,7 @@ def verify_remote_snapshots(source_fs, dest_fs, config):
 
     # 2. Zkontroluj základní dostupnost
     if not dest_snaps:
-        report.add_error("Destination has no snapshots")
+        report.add_error('Destination has no snapshots')
         report.status = Status.CRITICAL
         return report
 
@@ -596,9 +595,9 @@ def verify_remote_snapshots(source_fs, dest_fs, config):
     latest_common = find_latest_common_snapshot(source_snaps, dest_snaps)
 
     if not latest_common:
-        report.add_error("No common snapshots found")
+        report.add_error('No common snapshots found')
         report.status = Status.CRITICAL
-        report.add_recommendation("Perform full send to re-establish sync")
+        report.add_recommendation('Perform full send to re-establish sync')
         return report
 
     # 4. Vypočítej časové zpoždění (lag)
@@ -607,31 +606,32 @@ def verify_remote_snapshots(source_fs, dest_fs, config):
     report.lag_seconds = lag.total_seconds()
 
     # 5. Vyhodnoť podle thresholdů
-    thresholds = config.get('verify_thresholds', {
-        'ok': 86400,        # 1 den
-        'warning': 172800,  # 2 dny
-        'critical': 604800  # 7 dní
-    })
+    thresholds = config.get(
+        'verify_thresholds',
+        {
+            'ok': 86400,  # 1 den
+            'warning': 172800,  # 2 dny
+            'critical': 604800,  # 7 dní
+        },
+    )
 
     if report.lag_seconds < thresholds['ok']:
         report.status = Status.OK
     elif report.lag_seconds < thresholds['warning']:
         report.status = Status.WARNING
-        report.add_recommendation("Consider increasing backup frequency")
+        report.add_recommendation('Consider increasing backup frequency')
     elif report.lag_seconds < thresholds['critical']:
         report.status = Status.ERROR
-        report.add_recommendation("Immediate backup required")
+        report.add_recommendation('Immediate backup required')
     else:
         report.status = Status.CRITICAL
-        report.add_recommendation("URGENT: Backup severely out of date")
+        report.add_recommendation('URGENT: Backup severely out of date')
 
     # 6. Kontrola integrity - chybějící mezikroky
-    missing_incrementals = check_missing_incrementals(
-        source_snaps, dest_snaps, latest_common
-    )
+    missing_incrementals = check_missing_incrementals(source_snaps, dest_snaps, latest_common)
 
     if missing_incrementals:
-        report.add_warning(f"{len(missing_incrementals)} missing incremental snapshots")
+        report.add_warning(f'{len(missing_incrementals)} missing incremental snapshots')
         report.missing_snapshots = missing_incrementals
 
     # 7. Kontrola podle snapshot typu (daily, weekly, monthly)
@@ -642,9 +642,7 @@ def verify_remote_snapshots(source_fs, dest_fs, config):
         coverage = dest_count / source_count if source_count > 0 else 0
 
         if coverage < 0.8:  # Méně než 80% pokrytí
-            report.add_warning(
-                f"Low {snap_type} snapshot coverage: {coverage*100:.0f}%"
-            )
+            report.add_warning(f'Low {snap_type} snapshot coverage: {coverage * 100:.0f}%')
 
     return report
 ```
@@ -662,7 +660,7 @@ def get_snapshots_with_metadata(filesystem):
             'creation_time': datetime.fromtimestamp(int(snap.getprops()['creation']['value'])),
             'used': int(snap.getprops()['used']['value']),
             'referenced': int(snap.getprops()['referenced']['value']),
-            'type': extract_snapshot_type(snap.name)  # hourly, daily, etc.
+            'type': extract_snapshot_type(snap.name),  # hourly, daily, etc.
         }
         snapshots.append(SnapshotInfo(**metadata))
 
@@ -740,17 +738,19 @@ from enum import Enum
 from typing import List, Optional
 from datetime import datetime
 
+
 class Status(Enum):
-    OK = "OK"
-    WARNING = "WARNING"
-    ERROR = "ERROR"
-    CRITICAL = "CRITICAL"
-    UNKNOWN = "UNKNOWN"
+    OK = 'OK'
+    WARNING = 'WARNING'
+    ERROR = 'ERROR'
+    CRITICAL = 'CRITICAL'
+    UNKNOWN = 'UNKNOWN'
 
 
 @dataclass
 class SnapshotInfo:
     """Metadata o snapshotu"""
+
     name: str
     creation_time: datetime
     used: int
@@ -761,6 +761,7 @@ class SnapshotInfo:
 @dataclass
 class VerificationReport:
     """Report z verifikace remote snapshotů"""
+
     status: Status = Status.UNKNOWN
     lag_seconds: float = 0
     missing_snapshots: List[SnapshotInfo] = None
@@ -797,36 +798,36 @@ class VerificationReport:
             'missing_snapshots': [s.name for s in self.missing_snapshots],
             'errors': self.errors,
             'warnings': self.warnings,
-            'recommendations': self.recommendations
+            'recommendations': self.recommendations,
         }
 
     def format_human_readable(self):
         """Formátuj pro lidsky čitelný výstup"""
         lines = []
-        lines.append(f"Status: {self.status.value}")
-        lines.append(f"Lag: {format_duration(self.lag_seconds)}")
+        lines.append(f'Status: {self.status.value}')
+        lines.append(f'Lag: {format_duration(self.lag_seconds)}')
 
         if self.errors:
-            lines.append("\nErrors:")
+            lines.append('\nErrors:')
             for err in self.errors:
-                lines.append(f"  ❌ {err}")
+                lines.append(f'  ❌ {err}')
 
         if self.warnings:
-            lines.append("\nWarnings:")
+            lines.append('\nWarnings:')
             for warn in self.warnings:
-                lines.append(f"  ⚠️  {warn}")
+                lines.append(f'  ⚠️  {warn}')
 
         if self.missing_snapshots:
-            lines.append(f"\nMissing snapshots: {len(self.missing_snapshots)}")
+            lines.append(f'\nMissing snapshots: {len(self.missing_snapshots)}')
             for snap in self.missing_snapshots[:5]:  # Show first 5
-                lines.append(f"  - {snap.name}")
+                lines.append(f'  - {snap.name}')
             if len(self.missing_snapshots) > 5:
-                lines.append(f"  ... and {len(self.missing_snapshots) - 5} more")
+                lines.append(f'  ... and {len(self.missing_snapshots) - 5} more')
 
         if self.recommendations:
-            lines.append("\nRecommendations:")
+            lines.append('\nRecommendations:')
             for rec in self.recommendations:
-                lines.append(f"  💡 {rec}")
+                lines.append(f'  💡 {rec}')
 
         return '\n'.join(lines)
 
@@ -834,13 +835,13 @@ class VerificationReport:
 def format_duration(seconds):
     """Formátuj sekundy na lidsky čitelný formát"""
     if seconds < 60:
-        return f"{seconds:.0f}s"
+        return f'{seconds:.0f}s'
     elif seconds < 3600:
-        return f"{seconds/60:.0f}m"
+        return f'{seconds / 60:.0f}m'
     elif seconds < 86400:
-        return f"{seconds/3600:.1f}h"
+        return f'{seconds / 3600:.1f}h'
     else:
-        return f"{seconds/86400:.1f}d"
+        return f'{seconds / 86400:.1f}d'
 ```
 
 ### Integrace do existujícího kódu
@@ -849,6 +850,7 @@ def format_duration(seconds):
 
 ```python
 # status.py - přidání do status_filesystem()
+
 
 def status_filesystem(config, args, _prefix=''):
     """Status pro jeden filesystem - ROZŠÍŘENO O REMOTE VERIFICATION"""
@@ -859,7 +861,7 @@ def status_filesystem(config, args, _prefix=''):
     if dest and not args.skip_remote_verification:
         for i, d in enumerate(dest):
             dest_name = d.name
-            _prefix_dest = f"{_prefix}dest-{i}-"
+            _prefix_dest = f'{_prefix}dest-{i}-'
 
             # Otevři destination
             try:
@@ -873,14 +875,14 @@ def status_filesystem(config, args, _prefix=''):
                 continue
 
             # Proveď verifikaci
-            logger.info(f"Verifying remote snapshots for {dest_name}...")
+            logger.info(f'Verifying remote snapshots for {dest_name}...')
 
             try:
                 verification_config = {
                     'verify_thresholds': {
                         'ok': args.verify_ok_threshold or 86400,
                         'warning': args.verify_warning_threshold or 172800,
-                        'critical': args.verify_critical_threshold or 604800
+                        'critical': args.verify_critical_threshold or 604800,
                     }
                 }
 
@@ -894,16 +896,16 @@ def status_filesystem(config, args, _prefix=''):
 
                 # Verbose výstup
                 if args.verbose and report.status != Status.OK:
-                    logger.warning(f"\n{report.format_human_readable()}")
+                    logger.warning(f'\n{report.format_human_readable()}')
 
                 # Loguj problémy
                 for error in report.errors:
-                    logger.error(f"{dest_name}: {error}")
+                    logger.error(f'{dest_name}: {error}')
                 for warning in report.warnings:
-                    logger.warning(f"{dest_name}: {warning}")
+                    logger.warning(f'{dest_name}: {warning}')
 
             except Exception as e:
-                logger.error(f"Verification failed for {dest_name}: {e}")
+                logger.error(f'Verification failed for {dest_name}: {e}')
                 status[_prefix_dest + 'verification-status'] = 'ERROR'
                 status[_prefix_dest + 'verification-error'] = str(e)
 ```
@@ -1137,8 +1139,8 @@ def verify_remote_snapshots(source_fs, dest_fs, config):
     # Speciální handling pro nové remote
     if not dest_snaps:
         report.status = Status.WARNING  # Ne ERROR!
-        report.add_warning("Destination has no snapshots (new remote?)")
-        report.add_recommendation("Initialize with: pyznap send -s <source> -d <dest>")
+        report.add_warning('Destination has no snapshots (new remote?)')
+        report.add_recommendation('Initialize with: pyznap send -s <source> -d <dest>')
         return report
 
     # Kontrola "initial sync" scenario
@@ -1147,19 +1149,14 @@ def verify_remote_snapshots(source_fs, dest_fs, config):
 
     if oldest_dest.creation_time > oldest_source.creation_time:
         # Remote je mladší než source - očekáváno u nových backupů
-        report.add_info(f"Remote initialized at {oldest_dest.creation_time}")
-        report.add_info("Partial history is expected for new backup destinations")
+        report.add_info(f'Remote initialized at {oldest_dest.creation_time}')
+        report.add_info('Partial history is expected for new backup destinations')
 
         # Adjust expectations - kontroluj jen od oldest_dest
-        relevant_source_snaps = [
-            s for s in source_snaps
-            if s.creation_time >= oldest_dest.creation_time
-        ]
+        relevant_source_snaps = [s for s in source_snaps if s.creation_time >= oldest_dest.creation_time]
 
         # Re-calculate based on relevant snapshots
-        return verify_partial_history(
-            relevant_source_snaps, dest_snaps, config
-        )
+        return verify_partial_history(relevant_source_snaps, dest_snaps, config)
 ```
 
 #### 2. Přenášejí se skutečně poslední snapshoty?
@@ -1189,10 +1186,7 @@ def check_latest_snapshots_transferred(source_fs, dest_fs, config):
             continue  # Tento typ není používán
 
         if not dest_latest:
-            results[snap_type] = {
-                'status': 'MISSING',
-                'message': f'No {snap_type} snapshots on destination'
-            }
+            results[snap_type] = {'status': 'MISSING', 'message': f'No {snap_type} snapshots on destination'}
             continue
 
         # Vypočti věk dest snapshotu
@@ -1204,13 +1198,13 @@ def check_latest_snapshots_transferred(source_fs, dest_fs, config):
                 'status': 'OUTDATED',
                 'age_days': age_days,
                 'max_age_days': max_age_days,
-                'message': f'Latest {snap_type} snapshot is {age_days:.1f} days old (max: {max_age_days})'
+                'message': f'Latest {snap_type} snapshot is {age_days:.1f} days old (max: {max_age_days})',
             }
         else:
             results[snap_type] = {
                 'status': 'OK',
                 'age_days': age_days,
-                'message': f'Latest {snap_type} snapshot is {age_days:.1f} days old'
+                'message': f'Latest {snap_type} snapshot is {age_days:.1f} days old',
             }
 
     return results
@@ -1251,10 +1245,7 @@ def validate_incremental_chain(source_snaps, dest_snaps):
         next_common = common_sorted[i + 1]
 
         # Najdi všechny source snapshoty mezi těmito dvěma
-        between = [
-            s for s in source_snaps
-            if current.creation_time < s.creation_time < next_common.creation_time
-        ]
+        between = [s for s in source_snaps if current.creation_time < s.creation_time < next_common.creation_time]
 
         # Zkontroluj, jestli všechny jsou na dest
         dest_names = {extract_snapshot_name(s.name) for s in dest_snaps}
@@ -1262,12 +1253,14 @@ def validate_incremental_chain(source_snaps, dest_snaps):
         for snap in between:
             snap_name = extract_snapshot_name(snap.name)
             if snap_name not in dest_names:
-                issues.append({
-                    'type': 'MISSING_INCREMENTAL',
-                    'snapshot': snap.name,
-                    'between': (current.name, next_common.name),
-                    'impact': 'May break incremental send chain'
-                })
+                issues.append(
+                    {
+                        'type': 'MISSING_INCREMENTAL',
+                        'snapshot': snap.name,
+                        'between': (current.name, next_common.name),
+                        'impact': 'May break incremental send chain',
+                    }
+                )
 
     return issues
 ```
@@ -1617,9 +1610,11 @@ from typing import Dict, List
 from dataclasses import dataclass
 from datetime import datetime
 
+
 @dataclass
 class BackupMetrics:
     """Metriky pro monitoring"""
+
     source: str
     dest: str
     status: str  # ok, warning, error, critical
@@ -1655,7 +1650,9 @@ class BackupMetrics:
         return '\n'.join(lines)
 
 
-def export_metrics(results: List[BackupMetrics], output_file: str = '/var/lib/node_exporter/textfile_collector/pyznap.prom'):
+def export_metrics(
+    results: List[BackupMetrics], output_file: str = '/var/lib/node_exporter/textfile_collector/pyznap.prom'
+):
     """
     Exportuj metriky pro Prometheus
 
@@ -1688,6 +1685,7 @@ from email.mime.multipart import MIMEMultipart
 from typing import List
 from .verification import VerificationReport
 
+
 class AlertManager:
     """Manages alerts for backup issues"""
 
@@ -1708,7 +1706,7 @@ class AlertManager:
         if not self.to_addrs:
             return
 
-        subject = f"[PYZNAP ALERT] {report.status.value}: {source} -> {dest}"
+        subject = f'[PYZNAP ALERT] {report.status.value}: {source} -> {dest}'
 
         body = f"""
 Backup verification failed for:
@@ -1736,7 +1734,7 @@ This is an automated message from pyznap
                     server.login(self.smtp_user, self.smtp_pass)
                 server.send_message(msg)
         except Exception as e:
-            logger.error(f"Failed to send alert email: {e}")
+            logger.error(f'Failed to send alert email: {e}')
 ```
 
 ### 3. Testing framework
@@ -1746,11 +1744,8 @@ This is an automated message from pyznap
 
 import pytest
 from datetime import datetime, timedelta
-from pyznap.verification import (
-    verify_remote_snapshots,
-    SnapshotInfo,
-    Status
-)
+from pyznap.verification import verify_remote_snapshots, SnapshotInfo, Status
+
 
 class MockFilesystem:
     """Mock ZFS filesystem pro testy"""
@@ -1767,23 +1762,22 @@ def create_snapshot(name, hours_ago=0, snap_type='daily'):
     creation_time = datetime.now() - timedelta(hours=hours_ago)
 
     return SnapshotInfo(
-        name=f"tank/data@pyznap_{creation_time.strftime('%Y%m%d_%H%M%S')}_{snap_type}",
+        name=f'tank/data@pyznap_{creation_time.strftime("%Y%m%d_%H%M%S")}_{snap_type}',
         creation_time=creation_time,
         used=1000000,
         referenced=5000000,
-        type=snap_type
+        type=snap_type,
     )
 
 
 class TestRemoteVerification:
-
     def test_up_to_date_remote(self):
         """Test kdy je remote aktuální"""
         # Source: 3 snapshoty, nejnovější před 1h
         source_snaps = [
             create_snapshot('s1', hours_ago=1),
             create_snapshot('s2', hours_ago=25),
-            create_snapshot('s3', hours_ago=49)
+            create_snapshot('s3', hours_ago=49),
         ]
 
         # Dest: stejné snapshoty
@@ -1792,9 +1786,9 @@ class TestRemoteVerification:
         source_fs = MockFilesystem(source_snaps)
         dest_fs = MockFilesystem(dest_snaps)
 
-        report = verify_remote_snapshots(source_fs, dest_fs, {
-            'verify_thresholds': {'ok': 86400, 'warning': 172800, 'critical': 604800}
-        })
+        report = verify_remote_snapshots(
+            source_fs, dest_fs, {'verify_thresholds': {'ok': 86400, 'warning': 172800, 'critical': 604800}}
+        )
 
         assert report.status == Status.OK
         assert report.lag_seconds < 3600  # < 1 hodina
@@ -1815,9 +1809,9 @@ class TestRemoteVerification:
         source_fs = MockFilesystem(source_snaps)
         dest_fs = MockFilesystem(dest_snaps)
 
-        report = verify_remote_snapshots(source_fs, dest_fs, {
-            'verify_thresholds': {'ok': 3600, 'warning': 86400, 'critical': 604800}
-        })
+        report = verify_remote_snapshots(
+            source_fs, dest_fs, {'verify_thresholds': {'ok': 3600, 'warning': 86400, 'critical': 604800}}
+        )
 
         assert report.status == Status.WARNING
         assert report.lag_seconds > 3600
@@ -1833,7 +1827,7 @@ class TestRemoteVerification:
         report = verify_remote_snapshots(source_fs, dest_fs, {})
 
         assert report.status == Status.WARNING
-        assert "no snapshots" in report.errors[0].lower()
+        assert 'no snapshots' in report.errors[0].lower()
 
     def test_no_common_snapshots(self):
         """Test kdy není společný snapshot"""
@@ -1846,7 +1840,7 @@ class TestRemoteVerification:
         report = verify_remote_snapshots(source_fs, dest_fs, {})
 
         assert report.status == Status.CRITICAL
-        assert "no common" in report.errors[0].lower()
+        assert 'no common' in report.errors[0].lower()
 
     def test_missing_incrementals(self):
         """Test kdy chybí mezikroky"""
@@ -1854,14 +1848,11 @@ class TestRemoteVerification:
             create_snapshot('s1', hours_ago=1),
             create_snapshot('s2', hours_ago=25),
             create_snapshot('s3', hours_ago=49),
-            create_snapshot('s4', hours_ago=73)
+            create_snapshot('s4', hours_ago=73),
         ]
 
         # Dest: chybí s2 a s3
-        dest_snaps = [
-            create_snapshot('s1', hours_ago=1),
-            create_snapshot('s4', hours_ago=73)
-        ]
+        dest_snaps = [create_snapshot('s1', hours_ago=1), create_snapshot('s4', hours_ago=73)]
 
         source_fs = MockFilesystem(source_snaps)
         dest_fs = MockFilesystem(dest_snaps)
