@@ -1,11 +1,11 @@
 ---
 id: TASK-2
 title: 'Stabilize dev for the vasek3 pilot: pilot fixes, decisions A/B/C, review fixes'
-status: In Progress
+status: Done
 assignee:
   - '@pyznap_dev'
 created_date: '2026-11-01 08:42'
-updated_date: '2026-11-01 08:46'
+updated_date: '2026-11-01 08:47'
 labels: []
 dependencies: []
 priority: high
@@ -21,14 +21,14 @@ Work done on branch dev on 2026-11-01 (commits 89d5fa5, 15da7da, 6a735ac) to dec
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 pyznap -q --syslog send logs INFO to syslog and runs without pv progress; a missing syslog socket is reported once and the run continues (tests)
-- [ ] #2 send_exclude_property never skips the dataset of the section itself; skipped children are logged at INFO (test)
-- [ ] #3 A: a child section without dest inherits the parent dests mapped to the child path, incl. root section and grandchildren (tests)
-- [ ] #4 B: clean never deletes non-pyznap names, autosnap only with clean_autosnap=yes, an unset type keeps all, newest kept (tests)
-- [ ] #5 C: new names are UTC with Z; old local names are still read; hourly snapshots stay unique across both DST changes, month end and leap day (tests, TZ Europe/Prague and UTC)
-- [ ] #6 ruff check, ruff format --check and pytest tests/unit pass on dev
-- [ ] #7 agent_review reviewed the change set and its findings are fixed or rejected with reasons
-- [ ] #8 version bumped and CHANGELOG released, ready for the vasek3 pilot
+- [x] #1 pyznap -q --syslog send logs INFO to syslog and runs without pv progress; a missing syslog socket is reported once and the run continues (tests)
+- [x] #2 send_exclude_property never skips the dataset of the section itself; skipped children are logged at INFO (test)
+- [x] #3 A: a child section without dest inherits the parent dests mapped to the child path, incl. root section and grandchildren (tests)
+- [x] #4 B: clean never deletes non-pyznap names, autosnap only with clean_autosnap=yes, an unset type keeps all, newest kept (tests)
+- [x] #5 C: new names are UTC with Z; old local names are still read; hourly snapshots stay unique across both DST changes, month end and leap day (tests, TZ Europe/Prague and UTC)
+- [x] #6 ruff check, ruff format --check and pytest tests/unit pass on dev
+- [x] #7 agent_review reviewed the change set and its findings are fixed or rejected with reasons
+- [x] #8 version bumped and CHANGELOG released, ready for the vasek3 pilot
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -41,4 +41,12 @@ Work done on branch dev on 2026-11-01 (commits 89d5fa5, 15da7da, 6a735ac) to dec
 
 <!-- SECTION:NOTES:BEGIN -->
 Review 1 (agent_review_pyznap_558): HIGH clean relied on the listing order; old local and new UTC names do not sort by time (Prague midnight). Fixed: keep/delete by the epoch parsed from the name, ties keep listing order; test with 3 listing orders in Europe/Prague and UTC (fails on the old code).
+
+Review 2: PASS (agent_review_pyznap_558, static review of all focus areas, no further findings). Month end / leap day take tests now also run in Europe/Prague and UTC. Version 2.3.0.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Stable 2.3.0 on dev for the vasek3 pilot: --syslog no longer enables pv progress in -q runs, missing syslog socket reported once; send_exclude_property never skips the section dataset; decisions A (child dest inheritance), B (clean only valid pyznap names, clean_autosnap, unset type keeps all, newest by name time), C (UTC names with Z, old local names read, UTC periods); review fixes; ruff 0.17.2 gate. Verified: ruff check/format --check, 154 unit tests (TZ Europe/Prague and UTC, DST, month end, leap day), agent_review PASS. Deploy to vasek3 is the user's.
+<!-- SECTION:FINAL_SUMMARY:END -->

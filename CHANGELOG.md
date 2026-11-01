@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased]
+## [2.3.0] - 2026-11-01
 ### Changed
 - New snapshot names are UTC: `pyznap_YYYY-MM-DD_HH:MM:SSZ_<type>` (unique across DST changes); old names
   without `Z` are read as local time. take periods (day, week, month, year) are UTC.
@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `send_exclude_property` no longer skips the dataset of the section itself; skips are logged at INFO.
 ### Fixed
 - `--syslog` lowered the level used for pv progress, so `-q --syslog send` mailed pv progress from cron.
+- clean keeps the newest snapshots by the time in the name, not by the listing order (old local and new UTC names).
 - Missing syslog socket is reported once instead of a traceback per message.
 - send: child dest names replaced every occurrence of the source name, not only the prefix.
 - send: errors while reading an existing dest aborted the whole run.

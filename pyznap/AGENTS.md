@@ -10,7 +10,7 @@ Core package implementing ZFS snapshot lifecycle: take, clean, send/receive, sta
 
 | File | Description |
 |------|-------------|
-| `__init__.py` | Package version (`2.2.0`) |
+| `__init__.py` | Package version (`2.3.0`) |
 | `main.py` | CLI entry point - argparse with subcommands: snap, send, full, fix, status, verify, validate-config, setup |
 | `pyzfs.py` | ZFS Python bindings - `ZFSDataset`, `ZFSFilesystem`, `ZFSSnapshot`, `ZFSVolume` classes; `find()`, `open()`, `receive()`, `STATS` |
 | `send.py` | Send/receive logic - `send_snap()`, `send_filesystem()`, `send_filesystem_stepwise()`, `send_config()` |

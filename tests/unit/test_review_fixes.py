@@ -172,7 +172,9 @@ def test_take_hourly_across_dst_spring_forward(tz, zone):
         ('2026-02-28_00:00:00Z', '2026-02-28T23:59:59', False),  # same month
     ],
 )
-def test_take_monthly_boundaries(last, now, due):
+@pytest.mark.parametrize('zone', ['Europe/Prague', 'UTC'])
+def test_take_monthly_boundaries(tz, zone, last, now, due):
+    tz(zone)
     conf = dict.fromkeys(utils.SNAPSHOT_TYPES, 0) | {'monthly': 12}
     fs = FakeFilesystem('tank/data', [f'pyznap_{last}_monthly'])
     with freeze_time(now + 'Z'):

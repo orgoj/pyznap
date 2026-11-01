@@ -8,4 +8,4 @@ pyznap - ZFS snapshot tool written in python.
 :license: GPLv3, see LICENSE for more details.
 """
 
-__version__ = '2.2.0'
+__version__ = '2.3.0'
