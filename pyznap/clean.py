@@ -88,16 +88,19 @@ def clean_filesystem(filesystem, conf, output_handler=None):
     # Names that do not fully parse (manual, other tools) are never deleted.
     prefixes = ('pyznap', 'autosnap') if conf.get('clean_autosnap') else ('pyznap',)
     snapshots = {t: [] for t in SNAPSHOT_TYPES}
-    for snap in fs_snapshots:  # zfs lists snapshots oldest first (creation order)
+    for position, snap in enumerate(fs_snapshots):
         parsed = parse_snapname(snap.name.split('@', 1)[1]) if '@' in snap.name else None
         if parsed and parsed[0] in prefixes:
-            snapshots[parsed[1]].append(snap)
+            snapshots[parsed[1]].append((parsed[2], position, snap))
 
     for stype in reversed(SNAPSHOT_TYPES):
         keep = conf.get(stype)
         if keep is None:  # retention not configured for this type: keep all
             continue
-        for snap in snapshots[stype][::-1][keep:]:  # newest first, delete beyond 'keep'
+        # newest first by the time in the name (epoch), never by the listing order: old local
+        # and new UTC names do not sort lexically by time. Ties keep the listing order.
+        newest_first = sorted(snapshots[stype], key=lambda item: (item[0], item[1]), reverse=True)
+        for _epoch, _position, snap in newest_first[keep:]:
             clean_snap(snap, output_handler)
 
 

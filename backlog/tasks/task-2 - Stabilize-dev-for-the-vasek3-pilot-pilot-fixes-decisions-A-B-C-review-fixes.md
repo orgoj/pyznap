@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@pyznap_dev'
 created_date: '2026-11-01 08:42'
-updated_date: '2026-11-01 08:42'
+updated_date: '2026-11-01 08:46'
 labels: []
 dependencies: []
 priority: high
@@ -36,3 +36,9 @@ Work done on branch dev on 2026-11-01 (commits 89d5fa5, 15da7da, 6a735ac) to dec
 <!-- SECTION:PLAN:BEGIN -->
 1. Implemented and tested on dev (89d5fa5, 15da7da, 6a735ac). 2. agent_review reviews the change set 3b0db64..HEAD (plan review before work was not possible: work predates the task). 3. Fix accepted findings with tests, gate. 4. Bump version to 2.3.0 (CHANGELOG Unreleased -> 2.3.0), Done. 5. Hand over to the user for the vasek3 pilot (deploy is the user's / wdt_main's).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Review 1 (agent_review_pyznap_558): HIGH clean relied on the listing order; old local and new UTC names do not sort by time (Prague midnight). Fixed: keep/delete by the epoch parsed from the name, ties keep listing order; test with 3 listing orders in Europe/Prague and UTC (fails on the old code).
+<!-- SECTION:NOTES:END -->

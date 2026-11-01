@@ -221,6 +221,20 @@ def test_clean_keeps_newest_and_never_foreign():
         assert 'tank/data@' + name not in destroyed(fs)
 
 
+@pytest.mark.parametrize('zone', ['Europe/Prague', 'UTC'])
+def test_clean_keeps_newest_by_name_time_not_listing_order(tz, zone):
+    # review finding: in Prague the old local 2026-01-01_00:30 (= 2025-12-31 23:30Z) sorts after
+    # the newer UTC 2025-12-31_23:45Z by name; a name-ordered listing must not decide
+    tz(zone)
+    old_local = 'pyznap_2026-01-01_00:30:00_daily'
+    new_utc = 'pyznap_2025-12-31_23:45:00Z_daily' if zone == 'Europe/Prague' else 'pyznap_2026-01-01_00:45:00Z_daily'
+    older = 'pyznap_2025-12-30_00:00:00Z_daily'
+    for listing in ([older, new_utc, old_local], [old_local, new_utc, older], [new_utc, older, old_local]):
+        fs = FakeFilesystem('tank/data', listing)
+        clean.clean_filesystem(fs, clean_conf(daily=1))
+        assert destroyed(fs) == ['tank/data@' + old_local, 'tank/data@' + older]
+
+
 def test_clean_autosnap_only_with_explicit_option():
     fs = FakeFilesystem('tank/data', FOREIGN + DAILY)
     clean.clean_filesystem(fs, clean_conf(daily=4, clean_autosnap=True))
