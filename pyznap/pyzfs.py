@@ -695,3 +695,28 @@ class ZFSSnapshot(ZFSDataset):
 
         STATS.add('zfs_release')
         check_output_dry(cmd, ssh=self.ssh)
+
+
+def snapshot_userrefs(fsname, ssh=None):
+    """Lists the direct snapshots of fsname as [(name, createtxg, userrefs)] (parsable form).
+    Raises ValueError on a malformed row."""
+    cmd = ['zfs', 'list', '-H', '-p', '-o', 'name,createtxg,userrefs', '-t', 'snapshot', '-d', '1', fsname]
+    rows = []
+    for row in check_output(cmd, ssh=ssh) or []:
+        if len(row) != 3:
+            raise ValueError(f'unexpected zfs list row: {row!r}')
+        rows.append((row[0], int(row[1]), int(row[2])))
+    return rows
+
+
+def snapshot_hold_tags(names, ssh=None):
+    """Returns {snapshot name: [hold tags]} for the given snapshots (zfs holds -H).
+    Raises ValueError on a malformed row."""
+    tags = {name: [] for name in names}
+    if not names:
+        return tags
+    for row in check_output(['zfs', 'holds', '-H', *names], ssh=ssh) or []:
+        if len(row) < 2:
+            raise ValueError(f'unexpected zfs holds row: {row!r}')
+        tags.setdefault(row[0], []).append(row[1])
+    return tags

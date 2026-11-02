@@ -125,11 +125,13 @@ def send_snap(
         logger.error(f'Error while sending to {dest_name_log:s}: {err}...')
         return 1
     except CalledProcessError as err:
-        logger.error(
-            'Error while sending to {:s}: {}...'.format(
-                dest_name_log, err.stderr.rstrip().decode().replace('\n', ' - ')
+        stderr = err.stderr.rstrip().decode()
+        logger.error('Error while sending to {:s}: {}...'.format(dest_name_log, stderr.replace('\n', ' - ')))
+        if 'dataset is busy' in stderr:
+            logger.error(
+                f'{dest_name_log:s} is busy: check for another zfs receive, processes holding files open on its '
+                f"mount, or held snapshots ('zfs holds -r {dest_name}')..."
             )
-        )
         # returncode 2 means we will retry send if requested
         return 2
     except KeyboardInterrupt:
@@ -137,6 +139,35 @@ def send_snap(
         raise
     else:
         return 0
+
+
+def _held_newer_than_base(dest_name, base_snapname, ssh_dest, dest_name_log):
+    """Returns True (after logging one error) if dest snapshots newer than base carry holds.
+
+    An incremental 'zfs receive -F' destroys the dest snapshots newer than the base; a held one
+    makes it fail with 'dataset is busy'. Holds are never released here. A failing query only
+    logs a warning and returns False, so the diagnostic never blocks a backup.
+    """
+    logger = logging.getLogger(__name__)
+    try:
+        rows = zfs.snapshot_userrefs(dest_name, ssh=ssh_dest)
+        base_txg = next((txg for name, txg, _ in rows if name == f'{dest_name}@{base_snapname}'), None)
+        if base_txg is None:
+            return False
+        held = [name for name, txg, userrefs in rows if txg > base_txg and userrefs > 0]
+        if not held:
+            return False
+        tags = zfs.snapshot_hold_tags(held, ssh=ssh_dest)
+    except (CalledProcessError, DatasetNotFoundError, DatasetBusyError, SSHException, OSError, ValueError) as err:
+        message = err.stderr.rstrip() if isinstance(err, CalledProcessError) and err.stderr else err
+        logger.warning(f"Could not check holds on {dest_name_log:s}: '{message}'...")
+        return False
+    held_desc = ', '.join(f'{name} (tags: {", ".join(tags.get(name) or ["?"])})' for name in held)
+    logger.error(
+        f'Held snapshot(s) on {dest_name_log:s} newer than base {base_snapname} block receive -F: {held_desc}; '
+        f'release the hold(s) or move them to {dest_name}@{base_snapname} (pyznap never releases holds)...'
+    )
+    return True
 
 
 def _dest_read_error(err, dest_name_log):
@@ -292,6 +323,10 @@ def send_filesystem(
         base = next(filter(lambda x: x.name.split('@')[1] in common, snapshots), None)
 
     if base.name != snapshot.name:
+        if set(dest_snapnames) - common and _held_newer_than_base(
+            dest_name, base.name.split('@')[1], ssh_dest, dest_name_log
+        ):
+            return 1
         logger.info(
             'Updating {:s} with recent snapshot {} from {} (~{:s})...'.format(
                 dest_name_log, snapshot, base.name.split('@')[1], bytes_fmt(snapshot.stream_size(base, raw=raw))
@@ -459,6 +494,11 @@ def send_filesystem_stepwise(
     if base_snap.name == target_snapshot.name:
         logger.info(f'{dest_name_log:s} is up to date...')
         return 0
+
+    if set(dest_snapnames) - common and _held_newer_than_base(
+        dest_name, base_snap.name.split('@')[1], ssh_dest, dest_name_log
+    ):
+        return 1
 
     # Get list of snapshots to send (from base to target, in order)
     base_idx = snapshots.index(base_snap)

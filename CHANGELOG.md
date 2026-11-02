@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [Unreleased]
+### Fixed
+- send: a held dest snapshot newer than the base no longer fails every run with a bare "dataset is busy";
+  the transfer is skipped with one error naming the held snapshots, their tags and the base. Holds are
+  never released. Other "dataset is busy" receive errors get a hint (another receive, open files).
+
 ## [2.3.0] - 2026-11-01
 ### Changed
 - New snapshot names are UTC: `pyznap_YYYY-MM-DD_HH:MM:SSZ_<type>` (unique across DST changes); old names
