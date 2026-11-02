@@ -162,7 +162,11 @@ def _held_newer_than_base(dest_name, base_snapname, ssh_dest, dest_name_log):
         message = err.stderr.rstrip() if isinstance(err, CalledProcessError) and err.stderr else err
         logger.warning(f"Could not check holds on {dest_name_log:s}: '{message}'...")
         return False
-    held_desc = ', '.join(f'{name} (tags: {", ".join(tags.get(name) or ["?"])})' for name in held)
+    # a hold released between the two queries no longer blocks the receive
+    held = [name for name in held if tags.get(name)]
+    if not held:
+        return False
+    held_desc = ', '.join(f'{name} (tags: {", ".join(tags[name])})' for name in held)
     logger.error(
         f'Held snapshot(s) on {dest_name_log:s} newer than base {base_snapname} block receive -F: {held_desc}; '
         f'release the hold(s) or move them to {dest_name}@{base_snapname} (pyznap never releases holds)...'

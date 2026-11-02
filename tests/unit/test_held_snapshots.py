@@ -118,6 +118,16 @@ def test_held_snapshot_older_than_base_does_not_block(setup):
     assert not any(cmd[1] == 'holds' for cmd in fake.calls)
 
 
+def test_hold_released_between_queries_proceeds(setup, caplog):
+    # userrefs still counted the hold, but zfs holds no longer lists it
+    source, fake, sent = setup([B, C], [(B, 20, 0), (X, 25, 1)], {})
+    with caplog.at_level(logging.ERROR, logger='pyznap.send'):
+        assert send.send_filesystem(source, DEST) == 0
+    assert sent == [(f'tank@{C}', f'tank@{B}')]
+    assert [cmd[1] for cmd in fake.calls] == ['list', 'holds']
+    assert not caplog.records
+
+
 def test_dest_only_snapshot_without_hold_proceeds(setup):
     source, fake, sent = setup([B, C], [(B, 20, 0), (X, 25, 0)])
     assert send.send_filesystem(source, DEST) == 0
