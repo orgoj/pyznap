@@ -6,7 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 ## [Unreleased]
+
+## [2.3.1] - 2026-12-12
 ### Fixed
+- Python 3.8: pyznap failed to start (ImportError, `importlib.resources.files` is 3.9+); the sample config is
+  read with `pkgutil.get_data`.
 - send: a held dest snapshot newer than the base no longer fails every run with a bare "dataset is busy";
   the transfer is skipped with one error naming the held snapshots, their tags and the base. Holds are
   never released. Other "dataset is busy" receive errors get a hint (another receive, open files).

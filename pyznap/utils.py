@@ -12,6 +12,7 @@ import copy
 import glob
 import logging
 import os
+import pkgutil
 import re
 import time
 from configparser import (
@@ -22,7 +23,6 @@ from configparser import (
     NoOptionError,
 )
 from datetime import datetime, timezone
-from importlib.resources import files as _pkg_files
 from subprocess import PIPE, CalledProcessError, TimeoutExpired
 
 from .process import run
@@ -471,7 +471,8 @@ def create_config(path):
     logger = logging.getLogger(__name__)
 
     CONFIG_FILE = os.path.join(path, 'pyznap.conf')
-    config = _pkg_files('pyznap.utils').joinpath('config/pyznap.conf').read_text(encoding='utf-8')
+    # pkgutil works on Python 3.8 (importlib.resources.files is 3.9+)
+    config = pkgutil.get_data('pyznap', 'config/pyznap.conf').decode('utf-8')
 
     logger.info('Initial setup...')
 

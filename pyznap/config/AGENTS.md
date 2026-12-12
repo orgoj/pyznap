@@ -15,7 +15,7 @@ Contains the sample configuration file template installed by `pyznap setup`. Use
 ## For AI Agents
 
 ### Working In This Directory
-- This file is read via `importlib.resources` in `utils.py:create_config()` and copied to `/etc/pyznap/` during setup
+- This file is read via `pkgutil.get_data` (Python 3.8 compatible) in `utils.py:create_config()` and copied to `/etc/pyznap/` during setup
 - Config format: INI sections are ZFS dataset names (e.g., `[rpool/data]`), `//` maps to root
 - Key options: `frequent`, `hourly`, `daily`, `weekly`, `monthly`, `yearly` (int counts), `snap`, `clean` (yes/no), `dest` (comma-separated SSH/local paths), `compress`, `exclude`, `raw_send`, `resume`, `retries`, `dest_auto_create`
 - Values propagate from parent to child sections automatically
