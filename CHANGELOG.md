@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-12
+### Fixed
+- send: a dest whose `exclude` rules match every dataset of the section is skipped without opening it
+  (e.g. `[tank/backup]` with only its own retention inherits the dest of `[tank]` with `exclude = */backup*`;
+  the missing or forbidden dest failed every run). Descendants that do not match are still sent.
+- send: a blank `exclude` slot for one dest (`exclude = */log, `) crashed the send to that dest.
+
 ## [2.3.1] - 2026-12-12
 ### Fixed
 - Python 3.8: pyznap failed to start (ImportError, `importlib.resources.files` is 3.9+); the sample config is

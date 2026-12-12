@@ -615,7 +615,7 @@ def send_config(config, settings=None):
         # Send to every backup destination
         for backup_dest in conf['dest']:
             # get exclude rules
-            exclude = conf['exclude'].pop(0) if conf.get('exclude', None) else []
+            exclude = (conf['exclude'].pop(0) if conf.get('exclude', None) else None) or []  # blank slot: None
             # check if raw send was requested
             raw = conf['raw_send'].pop(0) if conf.get('raw_send', None) else False
             # check if we need to retry
@@ -631,6 +631,9 @@ def send_config(config, settings=None):
             dest_auto_create = conf['dest_auto_create'].pop(0) if conf.get('dest_auto_create', None) else False
             # check if single_snapshots (stepwise send) was requested
             single_snapshots_conf = conf['single_snapshots'].pop(0) if conf.get('single_snapshots', None) else None
+            # datasets left after the exclude rules: none left -> the dest is not even opened
+            # (e.g. an inherited dest for a section the parent's exclude rules skip)
+            included = [fs for fs in source_children if not any(fnmatch(fs.name, p) for p in exclude)]
 
             try:
                 _type, dest_name, user, host, port = parse_name(backup_dest)
@@ -645,12 +648,18 @@ def send_config(config, settings=None):
                 # if not then we take the next entry in config
                 if not ssh_source:
                     compress = conf['compress'].pop(0) if conf.get('compress', None) else 'lzop'
+                if not included:  # after the per-dest pops, so the next dest keeps its options
+                    logger.info(f'All of {source_name_log:s} matched exclude rules for {backup_dest:s}, not sending...')
+                    continue
                 try:
                     ssh_dest = SSH(user, host, port=port, key=dest_key, compress=compress)
                 except (FileNotFoundError, SSHException):
                     continue
                 dest_name_log = f'{user:s}@{host:s}:{dest_name:s}'
             else:
+                if not included:
+                    logger.info(f'All of {source_name_log:s} matched exclude rules for {backup_dest:s}, not sending...')
+                    continue
                 ssh_dest = None
                 dest_name_log = dest_name
 
