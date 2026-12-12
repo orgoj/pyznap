@@ -3,3 +3,72 @@ allow git add *
 allow git commit *
 allow ruff *
 allow omc ask *
+
+# pyznap_dev policy (agent_coach request; role commands per bin decision
+# ~/bin/tmp/pyznap-env/pyznap_dev-env.md, reviewed by agent_security).
+# One pyznap_dev instance per repo, cwd = this repo; zfs-report has its own .dippy.
+set context-env HCOM_INSTANCE_NAME
+
+# Own bundle
+allow-read ~/.hcom/agents/pyznap_dev
+allow-read ~/.hcom/agents/pyznap_dev/**
+allow-edit ~/.hcom/agents/pyznap_dev/**
+ask-edit ~/.hcom/agents/pyznap_dev/.dippy*
+
+# Never touch a real system (user)
+deny zfs "zfs/zpool are never run here: test against fake zfs/zpool on PATH or a mocked runner"
+deny zfs * "zfs/zpool are never run here: test against fake zfs/zpool on PATH or a mocked runner"
+deny zpool "zfs/zpool are never run here: test against fake zfs/zpool on PATH or a mocked runner"
+deny zpool * "zfs/zpool are never run here: test against fake zfs/zpool on PATH or a mocked runner"
+deny /sbin/* * "System binaries are not run here: test against fakes on PATH"
+deny /usr/sbin/* * "System binaries are not run here: test against fakes on PATH"
+deny sudo * "sudo is not available: prepare the step for the user"
+deny pkexec * "pkexec is not available: prepare the step for the user"
+deny docker * "docker is not available"
+deny podman * "podman is not available"
+deny make * "make is not used: format .venv/bin/ruff format . then .venv/bin/ruff check --fix ., test .venv/bin/python -m pytest tests/unit [args]"
+deny make "make is not used: format .venv/bin/ruff format . then .venv/bin/ruff check --fix ., test .venv/bin/python -m pytest tests/unit [args]"
+deny pyznap * "pyznap is never run: test it with .venv/bin/python -m pytest [args]"
+deny .venv/bin/pyznap * "pyznap is never run: test it with .venv/bin/python -m pytest [args]"
+deny git push * "git push is the user's: keep commits local"
+
+# Python (pyznap): only the venv, the hashed lock sync and pytest
+deny pip * "Dependencies go through bin: request the change from @bin"
+deny pip3 * "Dependencies go through bin: request the change from @bin"
+deny twine * "Publishing is not allowed"
+deny uv * "uv only as: uv venv --python 3.13 --no-python-downloads .venv | uv pip sync --python .venv/bin/python --require-hashes requirements-dev.lock"
+allow uv --version|
+allow uv venv --python 3.13 --no-python-downloads .venv|
+allow uv pip sync --python .venv/bin/python --require-hashes requirements-dev.lock|
+deny python * "Python only as: .venv/bin/python -m pytest tests/unit [args]"
+deny python3 * "Python only as: .venv/bin/python -m pytest tests/unit [args]"
+deny .venv/bin/python * "Python only as: .venv/bin/python -m pytest tests/unit [args]"
+allow python3 --version|
+allow .venv/bin/python --version|
+allow .venv/bin/python -m pytest tests/unit|
+allow .venv/bin/python -m pytest tests/unit *
+allow .venv/bin/python -m pytest tests/unit/**+
+allow .venv/bin/python -m pytest tests/unit/** *
+deny pre-commit * "pre-commit is not used: format with .venv/bin/ruff format . then .venv/bin/ruff check --fix ."
+deny pre-commit "pre-commit is not used: format with .venv/bin/ruff format . then .venv/bin/ruff check --fix ."
+deny ruff * "ruff only from the venv: .venv/bin/ruff format|check [--fix|--check] . [paths]"
+deny .venv/bin/ruff * "ruff only as: .venv/bin/ruff format . | check --fix . | check . | format --check . (or file paths instead of .), never --config/--isolated"
+allow .venv/bin/ruff --version|
+allow .venv/bin/ruff format .|
+allow .venv/bin/ruff format --check .|
+allow .venv/bin/ruff check .|
+allow .venv/bin/ruff check --fix .|
+allow .venv/bin/ruff format [a-zA-Z0-9_]**+
+allow .venv/bin/ruff format --check [a-zA-Z0-9_]**+
+allow .venv/bin/ruff check [a-zA-Z0-9_]**+
+allow .venv/bin/ruff check --fix [a-zA-Z0-9_]**+
+allow .venv/bin/ruff format ./**+
+allow .venv/bin/ruff format --check ./**+
+allow .venv/bin/ruff check ./**+
+allow .venv/bin/ruff check --fix ./**+
+
+# hcom: dependency and toolchain requests go to bin
+allow hcom send @bin *
+
+# Backlog.md (user): own repo, zfs-report via env BACKLOG_CWD=...
+allow backlog *
